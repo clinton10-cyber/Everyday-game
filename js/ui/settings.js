@@ -5,6 +5,7 @@
    confirmDanger(msg)       → returns Promise<bool> — HUD-styled confirm modal. */
 
 import { PerfHud } from "../core/perf-hud.js";
+import { DayNight } from "../core/daynight.js";
 
 const KEY = "ph3d.settings.v1";
 
@@ -26,6 +27,7 @@ const DEFAULTS = {
   randomEvents:         false,   /* random street events: crash / fight / fire / lost wallet / medical (default OFF) */
   hideOnScreenHints:    false,
   theme:                "dark",
+  timeOfDay:            "day",   /* "day" (default) | "night" | "auto" (follows the real clock) */
   hudOpacity:           0.85,
   hudScale:             1.0,
   confirmDangerActions: true,
@@ -114,6 +116,9 @@ export const Settings = {
           break;
         case "theme":
           this._applyTheme(value);
+          break;
+        case "timeOfDay":
+          DayNight.setMode(value);
           break;
         case "hudOpacity":
           document.documentElement.style.setProperty("--ph3d-hud-opacity", String(value));
@@ -270,6 +275,11 @@ export const SettingsUI = {
               icon: "aim", label: "Quality",
               sub: this._qualityLabel(S.get("quality")), keep: true,
               onClick: (ev, tile) => this._cycleQuality(tile),
+            },
+            {
+              icon: "sun", label: "Time of day",
+              sub: this._timeLabel(S.get("timeOfDay")), keep: true,
+              onClick: (ev, tile) => this._cycleTime(tile),
             },
             this._toggle("shadows",      "Shadows",       "sun"),
             this._toggle("reduceMotion", "Reduce motion", "run"),
@@ -436,6 +446,7 @@ export const SettingsUI = {
 
   _fmtPct(v)         { return Math.round(v * 100) + "%"; },
   _qualityLabel(q)   { return q === "auto" ? "Auto" : q === "high" ? "High" : q === "medium" ? "Med" : q === "potato" ? "Minimum" : "Low"; },
+  _timeLabel(t)      { return t === "night" ? "Night" : t === "auto" ? "Auto (real clock)" : "Day"; },
   _themeLabel(t)     { return t === "sunset" ? "Sunset" : t === "forest" ? "Forest" : "Dark"; },
 
   _cycleQuality(tile) {
@@ -443,6 +454,13 @@ export const SettingsUI = {
     const next  = order[(order.indexOf(Settings.get("quality")) + 1) % order.length];
     Settings.set("quality", next);
     tile.querySelector(".h-tile-s").textContent = this._qualityLabel(next);
+  },
+
+  _cycleTime(tile) {
+    const order = ["day", "night", "auto"];
+    const next  = order[(order.indexOf(Settings.get("timeOfDay")) + 1) % order.length];
+    Settings.set("timeOfDay", next);
+    tile.querySelector(".h-tile-s").textContent = this._timeLabel(next);
   },
 
   _cycleTheme(tile) {

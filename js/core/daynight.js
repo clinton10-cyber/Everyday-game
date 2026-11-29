@@ -11,6 +11,15 @@
      and it reads Weather's current tint so rain / harmattan still work.
    - Calls StreetLights.tick(hour) each frame (lamps on at dusk).
    Scenes can opt out with  scene.userData.__dnOptOut = true.
+
+   TIME-OF-DAY SETTING (Settings -> Visual -> Time of day):
+     mode "day"   (default) - the world always looks like noon
+     mode "night"           - the world always looks like midnight
+     mode "auto"            - the look follows the real clock (dawn, dusk, night)
+   The mode only changes how the world LOOKS (sky, light, moon, street lamps, night ambience).
+   `hour` stays the real clock that drives NPC schedules, routines and the day counter, so
+   nothing in the simulation freezes. All visuals read `viewHour`, which glides to the target
+   hour when the mode changes (a short sunset / sunrise sweep).
    ============================================================ */
 import * as THREE from "three";
 import { FlashPool } from "./flash-pool.js";
@@ -49,12 +58,23 @@ function lerpColor(a, b, t) {
           Math.round(lerp(ab, bb, t));
 }
 
+/* the player's saved choice, read straight from the settings store so it is right from the first frame */
+function storedMode() {
+  try {
+    const m = (JSON.parse(localStorage.getItem("ph3d.settings.v1") || "{}") || {}).timeOfDay;
+    return m === "night" || m === "auto" || m === "day" ? m : "day";
+  } catch (e) { return "day"; }
+}
+
 const _c = new THREE.Color();
 const _c2 = new THREE.Color();
 const _tint = new THREE.Color();
 
 export const DayNight = {
-  hour: 8,              /* 0 = midnight, 12 = noon */
+  hour: 8,              /* the CLOCK (real time): 0 = midnight, 12 = noon. Drives the simulation. */
+  mode: storedMode(),   /* "day" (default) | "night" | "auto" */
+  viewHour: 12,         /* the hour the WORLD LOOKS like (sky, light, moon, lamps) */
+  _viewInit: false,
   speed: 0,             /* hours per real second, only used when realTime is false */
   realTime: true,
   manualHour: null,
@@ -85,6 +105,15 @@ export const DayNight = {
     },
   },
 
+  /* "day" | "night" | "auto" */
+  setMode(m) {
+    this.mode = m === "night" || m === "auto" ? m : "day";
+  },
+  _viewTarget() {
+    if (this.manualHour != null) return this.manualHour;          /* dev override still wins */
+    return this.mode === "night" ? 0 : this.mode === "auto" ? this.hour : 12;
+  },
+
   /* ======================================================== */
   tick(dt) {
     if (this.manualHour != null) {
@@ -98,14 +127,25 @@ export const DayNight = {
       while (this.hour >= 24) this.hour -= 24;
       while (this.hour < 0) this.hour += 24;
     }
+    /* glide the visual hour to its target by the shortest way round (about 9 game-hours per second) */
+    const target = this._viewTarget();
+    if (!this._viewInit) { this.viewHour = target; this._viewInit = true; }
+    else {
+      let d = ((target - this.viewHour + 12) % 24 + 24) % 24 - 12;   /* signed shortest distance, -12 .. 12 */
+      if (d <= -12) d = 12;                                         /* exact opposite: go forward (via dusk / dawn) */
+      const step = 9 * Math.max(0, dt || 0.016);
+      if (Math.abs(d) <= step) this.viewHour = target;
+      else this.viewHour += Math.sign(d) * step;
+      this.viewHour = ((this.viewHour % 24) + 24) % 24;
+    }
     try { this._paint(); } catch (e) { if (!this._warned) { this._warned = true; console.warn("[daynight]", e); } }
     const S = window.__ph3d_streetLights;
-    if (S && S.tick) { try { S.tick(this.hour); } catch (e) {} }
+    if (S && S.tick) { try { S.tick(this.viewHour); } catch (e) {} }
   },
 
   /* 0 = full day, 1 = full night, smooth dawn/dusk */
   nightAmount() {
-    const h = this.hour;
+    const h = this.viewHour;
     if (h >= 19 || h < 5) return 1;
     if (h >= 17) return smoothstep(17, 19, h);
     if (h >= 5 && h < 7) return 1 - smoothstep(5, 7, h);
@@ -114,7 +154,7 @@ export const DayNight = {
 
   /* ------------- palette helpers (API unchanged) ------------- */
   palette() {
-    const h = this.hour;
+    const h = this.viewHour;
     if (h < 5)  return this._blend(this.KP.night, this.KP.night, 1);
     if (h < 7)  return this._blend(this.KP.night, this.KP.dawn,  (h - 5) / 2);
     if (h < 9)  return this._blend(this.KP.dawn,  this.KP.day,   (h - 7) / 2);
@@ -182,7 +222,7 @@ export const DayNight = {
       sky.stars.material.opacity = smoothstep(0.35, 0.85, night) * 0.95;
 
       /* moon rises on the -x side at 18:00, peaks 00:00, sets on the +x side at 06:00 */
-      let mh = this.hour; if (mh < 18) mh += 24;
+      let mh = this.viewHour; if (mh < 18) mh += 24;
       const a = ((mh - 18) / 12) * Math.PI;
       const dist = sky.dist;
       sky.moon.position.set(-Math.cos(a) * dist,

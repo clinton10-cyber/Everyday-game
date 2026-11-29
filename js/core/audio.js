@@ -209,7 +209,7 @@ export const AudioSystem = {
     const m = Object.assign({}, MIX[mood] || {});
     /* day / night: same single bed, just a little softer at night */
     try {
-      const h = (window.__ph3d_daynight && window.__ph3d_daynight.hour);
+      const dn = window.__ph3d_daynight, h = dn && (dn.viewHour != null ? dn.viewHour : dn.hour);   /* follows the look of the world */
       if (h != null && mood === "open" && (h >= 21 || h < 5)) m.yard *= 0.75;
     } catch (e) {}
     return m;
