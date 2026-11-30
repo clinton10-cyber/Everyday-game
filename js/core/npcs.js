@@ -628,7 +628,7 @@ export const NPCs = {
     try { Lives.setHost(this); Lives.city(true); } catch (e) { console.warn("[lives]", e); }
     _aabbs = opts.aabbs || [];
 
-    const quality = Quality.isPotato ? 0.3 : Quality.isLow ? 0.45 : Quality.isHigh ? 1.0 : 0.72;
+    const quality = Quality.isPotato ? 0.25 : Quality.isLow ? 0.38 : Quality.isHigh ? 0.82 : 0.58;
 
     /* The whole crowd used to be built in one go before the scene could appear (this is the long
        freeze when you enter walk / drive: 24 street routes x several groups x ~70 meshes each).
@@ -641,7 +641,7 @@ export const NPCs = {
       for (const g of groupsList) {
         for (let w = 0; w < (g.weight || 1); w++) pool.push(g);
       }
-      const basePerPath = Quality.isPotato ? 2 : Quality.isLow ? 3 : 7;
+      const basePerPath = Quality.isPotato ? 1 : Quality.isLow ? 2 : 5;
       const groupCount = Math.max(1, Math.round(basePerPath * quality));
 
       const jobs = [];
@@ -650,7 +650,7 @@ export const NPCs = {
         jobs.push(() => this._spawnGroupOnPath(path, chosen.type, chosen.count));
       }
       /* kids are part of every street, not only the school routes */
-      jobs.push(() => this._spawnGroupOnPath(path, "school_kids", Quality.isPotato ? 1 : Quality.isLow ? 2 : 3));
+      jobs.push(() => this._spawnGroupOnPath(path, "school_kids", Quality.isPotato ? 1 : Quality.isLow ? 1 : 2));
       perPath.push(jobs);
     }
     /* round-robin over the routes so the first people to appear are spread over the whole map */
