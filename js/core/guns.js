@@ -691,7 +691,9 @@ export class Gun {
 
     if (bestHit) {
       const mult = PART_MULT[bestPart] || 1.0;
-      const actualDmg = this.damage * mult;
+      /* headshots always kill in one shot */
+      let actualDmg = this.damage * mult;
+      if (bestPart === "head") actualDmg = Math.max(actualDmg, 5000);
       shotDmg = actualDmg;
       wasAlive = !bestHit.hp || bestHit.hp > 0;
       try {
