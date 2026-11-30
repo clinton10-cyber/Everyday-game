@@ -33,6 +33,7 @@ export const Combat = {
 
   damage(amount, by) {
     if (this.downed) return;
+    if (this.godUntil && performance.now() < this.godUntil) return;   /* hero Aegis Shield */
     /* Defensive window: a well-timed guard reduces melee damage; dodge avoids
        a hit completely. Both consume stamina and recover naturally. */
     const now = performance.now();
