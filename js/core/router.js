@@ -205,15 +205,22 @@ export class Router {
     this.ui.setHint(scene.hint || "", !!scene.hint);
 
     /* Compile this scene's shaders NOW, while the screen is still covered, instead of on the first visible
-       frame (that synchronous compile is the freeze felt when entering drive/walk). compileAsync uses the
-       browser's parallel shader compile, so the loader keeps animating. Capped so a slow GPU never hangs the entry. */
+       frame (that synchronous compile is the freeze felt when entering drive/walk). renderer.compile() submits
+       every program; browsers with parallel shader compile do the work off the main thread, so the loader keeps
+       animating. We then poll readiness OURSELVES (three's compileAsync polls inside a timer where a throw can
+       not be caught and surfaced as a page error). Capped so a slow GPU never hangs the entry. */
     try {
-      if (scene.three && scene.camera && this.renderer.compileAsync) {
+      if (scene.three && scene.camera && this.renderer.compile) {
         if (/^(drive|walk|zonedrive|zonewalk|city)$/.test(name)) FlashPool.prime(scene.three);
-        await Promise.race([
-          this.renderer.compileAsync(scene.three, scene.camera),
-          new Promise(r => setTimeout(r, 2500)),
-        ]);
+        this.renderer.compile(scene.three, scene.camera);
+        const t0 = performance.now();
+        while (performance.now() - t0 < 2500) {
+          let ready = true;
+          try { for (const p of (this.renderer.info.programs || [])) { if (p && typeof p.isReady === "function" && !p.isReady()) { ready = false; break; } } }
+          catch (e) { break; }
+          if (ready) break;
+          await new Promise(r => setTimeout(r, 30));
+        }
       }
     } catch (e) { console.warn("[route] precompile skipped:", e); }
 
