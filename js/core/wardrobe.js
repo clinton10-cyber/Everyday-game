@@ -165,6 +165,23 @@ export const COSTUME_INFO = {
                outfit: { topStyle: "suit", topColor: "P", topPattern: "solid", tie: "none",
                          bottomStyle: "jeans", bottomColor: "#cbd5e1", bottomPattern: "solid",
                          shoeStyle: "loafers", shoeColor: "#f0f0f0" } },
+  /* ── Original hero costumes (paid; bought once in the wardrobe) ── */
+  hero_sentinel:  { icon: "🛰️", label: "Skyline Sentinel", price: 14000, P: "#1d3a6e", S: "#c9d2dc",
+               outfit: { topStyle: "longsleeve", topColor: "P", topPattern: "solid", bottomStyle: "leggings", bottomColor: "P", bottomPattern: "solid", shoeStyle: "boots", shoeColor: "S" } },
+  hero_storm:     { icon: "⛈️", label: "Stormcaller", price: 16000, P: "#37506b", S: "#46c6ff",
+               outfit: { topStyle: "longsleeve", topColor: "P", topPattern: "solid", bottomStyle: "leggings", bottomColor: "#1f2b3a", bottomPattern: "solid", shoeStyle: "boots", shoeColor: "#1f2b3a" } },
+  hero_regent:    { icon: "🜲", label: "Obsidian Regent", price: 22000, P: "#16121c", S: "#b9bcc8",
+               outfit: { topStyle: "longsleeve", topColor: "P", topPattern: "solid", bottomStyle: "leggings", bottomColor: "P", bottomPattern: "solid", shoeStyle: "boots", shoeColor: "#6a2a9a" } },
+  hero_titan:     { icon: "🏋️", label: "Ironclad Titan", price: 20000, P: "#b9742b", S: "#3a3f48",
+               outfit: { topStyle: "tank", topColor: "S", topPattern: "solid", bottomStyle: "cargo", bottomColor: "S", bottomPattern: "solid", shoeStyle: "boots", shoeColor: "#1c1f25" } },
+  hero_shadow:    { icon: "🌑", label: "Shadow Talon", price: 18000, P: "#1b1d24", S: "#e8e8ee",
+               outfit: { topStyle: "longsleeve", topColor: "P", topPattern: "solid", bottomStyle: "tracksuit", bottomColor: "P", bottomPattern: "solid", shoeStyle: "boots", shoeColor: "P" } },
+  hero_ace:       { icon: "🛩️", label: "Wing Ace", price: 17000, P: "#e0a021", S: "#2c313a",
+               outfit: { topStyle: "bomber", topColor: "S", topPattern: "solid", topAccent: "P", bottomStyle: "cargo", bottomColor: "S", bottomPattern: "solid", shoeStyle: "boots", shoeColor: "#15171c" } },
+  hero_ranger:    { icon: "🦊", label: "Rooftop Ranger", price: 13000, P: "#1f7a6b", S: "#f0c040",
+               outfit: { topStyle: "hoodie", topColor: "P", topPattern: "solid", topAccent: "S", bottomStyle: "tracksuit", bottomColor: "#15262a", bottomPattern: "solid", bottomAccent: 1, shoeStyle: "hightops", shoeColor: "S" } },
+  hero_jester:    { icon: "🎭", label: "Mirage Jester", price: 15000, P: "#6d28d9", S: "#e8b923",
+               outfit: { topStyle: "longsleeve", topColor: "P", topPattern: "stripes-v", topAccent: "S", bottomStyle: "leggings", bottomColor: "#1c1230", bottomPattern: "solid", shoeStyle: "boots", shoeColor: "S" } },
 };
 export const COSTUME_STYLES = Object.keys(COSTUME_INFO);
 

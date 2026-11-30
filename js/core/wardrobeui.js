@@ -1,4 +1,6 @@
 import { Wardrobe, WARDROBE_TABS, COSTUME_INFO } from "./wardrobe.js";
+import { ownsBodyItem, purchaseBodyItem } from "./style-ability-shop.js";
+import { Economy } from "./economy.js";
 
 const CSS = `
 .wd-scrim{position:fixed;inset:0;z-index:55;background:rgba(3,6,12,.72);
@@ -156,7 +158,9 @@ export class WardrobeUI {
     options.forEach(opt => {
       const b = document.createElement("div");
       b.className = "wd-pill" + (opt === current ? " on" : "");
-      b.textContent = (icons && icons[opt] ? icons[opt] + " " : "") + opt;
+      const ci = icons && COSTUME_INFO[opt];
+      const paid = ci && ci.price, own = paid && ownsBodyItem("costumes", opt);
+      b.textContent = (icons && icons[opt] ? icons[opt] + " " : "") + (ci && ci.label ? ci.label : opt) + (paid ? (own ? " ✓" : " · " + Economy.format(ci.price)) : "");
       b.onclick = () => onPick(opt);
       row.appendChild(b);
     });
@@ -203,7 +207,15 @@ export class WardrobeUI {
         const curStyle = isCos ? (cur || "none") : (cur && cur.style) || "none";
         const icons = isCos ? Object.fromEntries(Object.entries(COSTUME_INFO).map(([k, v]) => [k, v.icon])) : null;
         s.appendChild(this._pillRow(["none", ...gr.options], curStyle, (o) => {
-          if (isCos) Wardrobe.set("costume", o === "none" ? null : o); else Wardrobe.setItem(gr.key, o);
+          if (isCos) {
+            const ci = COSTUME_INFO[o];
+            if (ci && ci.price && !ownsBodyItem("costumes", o)) {
+              if (!confirm("Buy the " + (ci.label || o) + " costume for " + Economy.format(ci.price) + "?")) return;
+              const r = purchaseBodyItem("costumes", o);
+              if (!r.ok) { alert(r.reason === "funds" ? "Not enough money for this costume." : "Could not buy this costume."); return; }
+            }
+            Wardrobe.set("costume", o === "none" ? null : o);
+          } else Wardrobe.setItem(gr.key, o);
           this.apply(Wardrobe.config);
         }, icons));
         if (!isCos && cur && gr.colors) for (const cc of gr.colors) {

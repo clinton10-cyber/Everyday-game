@@ -1,4 +1,5 @@
 import { Economy } from "./economy.js";
+import { COSTUME_INFO } from "./wardrobe.js";
 import * as THREE from "three";
 import { buildOrigamiWings } from "../characters/origami-wings.js";
 
@@ -37,6 +38,7 @@ export function getBodyOwnership(){
   try {
     const s = JSON.parse(localStorage.getItem(BODY_KEY) || '{"types":[],"styles":[],"tattoos":[]}');
     if (!s.tattoos) s.tattoos = [];
+    if (!s.costumes) s.costumes = [];
     return s;
   } catch { return { types: [], styles: [], tattoos: [] }; }
 }
@@ -45,7 +47,7 @@ export function ownsBodyItem(kind, id) {
   return (s[kind] || []).includes(id);
 }
 export function purchaseBodyItem(kind, id) {
-  const list = kind === "types" ? BODY_TYPES : kind === "styles" ? BODY_STYLES : kind === "tattoos" ? TATTOOS : null;
+  const list = kind === "types" ? BODY_TYPES : kind === "styles" ? BODY_STYLES : kind === "tattoos" ? TATTOOS : kind === "costumes" ? Object.entries(COSTUME_INFO).filter(([, v]) => v.price).map(([id, v]) => ({ id, name: v.label || id, price: v.price })) : null;
   const item = list && list.find(x => x.id === id);
   if (!item) return { ok: false, reason: "unknown" };
   if (ownsBodyItem(kind, id)) return { ok: false, reason: "owned" };
