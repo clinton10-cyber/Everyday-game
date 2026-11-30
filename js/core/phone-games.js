@@ -30,7 +30,7 @@ export const PhoneGames = {
     const el = $("gm-body"); if (!el) return;
     el.innerHTML = `
       <div class="gm-sec">GAMES</div>
-      <div class="gm-card" data-g="subway"><div class="gm-ic">RUN</div><div><b>Subway Run</b><small>3D endless runner · your character · best ${best("subway")}</small></div></div>
+      <div class="gm-card" data-g="subway"><div class="gm-ic">RUN</div><div><b>Subway Surf</b><small>portrait endless runner · city tracks · best ${best("subway")}</small></div></div>
       <div class="gm-card" data-g="range"><div class="gm-ic">OPS</div><div><b>Tactical Range</b><small>3rd-person squad combat · waves · take cover</small></div></div>
       <div class="gm-card" data-g="blocks"><div class="gm-ic">BLK</div><div><b>Block World</b><small>build &amp; paint anything · fly · 3 save slots</small></div></div>`;
     el.querySelectorAll(".gm-card").forEach((c) => c.onclick = () => this.launch(c.dataset.g));
@@ -68,7 +68,7 @@ export const PhoneGames = {
     try { Sfx.play("ui_open"); } catch (e) {}
     const el = this._shell("Subway Run", `
       <section id="gm-runner-root" class="gm-runner-root">
-        <div class="gm-runner-top"><div><small>ENDLESS RUN</small><b>SUBWAY RUSH</b></div><div class="gm-runner-actions"><button id="gm-pause" aria-label="Pause game">Ⅱ</button><button id="gm-fullscreen" aria-label="Toggle fullscreen">⛶</button></div></div>
+        <div class="gm-runner-top"><div><small>ENDLESS RUN · PORTRAIT</small><b>SUBWAY SURF</b></div><div class="gm-runner-actions"><button id="gm-pause" aria-label="Pause game">Ⅱ</button><button id="gm-fullscreen" aria-label="Toggle fullscreen">⛶</button></div></div>
         <div class="gm-runner-stage" id="gm-runner-stage">
           <canvas id="gm-cv" class="gm-cv"></canvas>
           <div class="gm-runner-hud"><div class="gm-stat"><small>DISTANCE</small><b id="gm-distance">0 m</b></div><div class="gm-stat gm-stat-score"><small>SCORE</small><b id="gm-score">0</b></div><div class="gm-stat gm-stat-coins"><small>COINS</small><b id="gm-coins">0</b></div><div class="gm-speed"><span id="gm-speed">1x</span><small>SPEED</small></div></div>
@@ -85,16 +85,18 @@ export const PhoneGames = {
     renderer.setPixelRatio(Math.min(1.75, window.devicePixelRatio || 1));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-    const SKIES = [0x141a24, 0x1a1424, 0x121a28, 0x1a1a1a];
+    /* Subway Surfers–style: bright day sky, portrait-friendly camera */
+    const SKIES = [0x5eb8ff, 0x6ec8ff, 0x4aa8f0, 0x7ad0ff];
     const three = new THREE.Scene();
     three.background = new THREE.Color(SKIES[0]);
-    three.fog = new THREE.Fog(SKIES[0], 25, 78);
-    const camera = new THREE.PerspectiveCamera(68, 1, 0.1, 200);
+    three.fog = new THREE.Fog(SKIES[0], 35, 95);
+    const camera = new THREE.PerspectiveCamera(62, 9 / 16, 0.1, 220);  /* portrait bias */
     camera.userData.noFovOverride = true;
-    const CAM_Y = 4.2;
-    camera.position.set(0, CAM_Y, 7.5); camera.lookAt(0, 1.2, -6);
-    three.add(new THREE.HemisphereLight(0xffffff, 0x30303f, 1.7));
-    const sun = new THREE.DirectionalLight(0xfff0e0, 1.05); sun.position.set(4, 12, 8); three.add(sun);
+    const CAM_Y = 5.4;
+    camera.position.set(0, CAM_Y, 9.2); camera.lookAt(0, 1.35, -8);
+    three.add(new THREE.HemisphereLight(0xfff6e8, 0x6a9a4a, 1.15));
+    const sun = new THREE.DirectionalLight(0xfff2c8, 1.35); sun.position.set(6, 18, 10); three.add(sun);
+    const fill = new THREE.DirectionalLight(0xa8d8ff, 0.35); fill.position.set(-8, 6, -4); three.add(fill);
 
     /* character from the live wardrobe */
     let character = null;
@@ -114,30 +116,96 @@ export const PhoneGames = {
     const shMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false });
     const blob = new THREE.Mesh(shGeo, shMat); blob.position.y = 0.01; three.add(blob);
 
-    /* scrolling track */
+    /* ── Subway Surfers–style track: rails, gravel, grass, city sides ── */
     const tcv = document.createElement("canvas"); tcv.width = 256; tcv.height = 512;
     const tg = tcv.getContext("2d");
-    tg.fillStyle = "#202030"; tg.fillRect(0, 0, 256, 512);
-    tg.fillStyle = "#141420"; tg.fillRect(0, 0, 30, 512); tg.fillRect(226, 0, 30, 512);
-    tg.fillStyle = "#e8e8f0"; tg.fillRect(30, 0, 3, 512); tg.fillRect(223, 0, 3, 512);
-    tg.fillStyle = "#a0a0a8"; for (let y = 0; y < 512; y += 80) { tg.fillRect(98, y, 6, 40); tg.fillRect(152, y, 6, 40); }
-    const gtex = new THREE.CanvasTexture(tcv); gtex.wrapS = gtex.wrapT = THREE.RepeatWrapping; gtex.repeat.set(1, 4); gtex.colorSpace = THREE.SRGBColorSpace;
-    const ggeo = new THREE.PlaneGeometry(7, 200); ggeo.rotateX(-Math.PI / 2);
+    /* gravel bed */
+    tg.fillStyle = "#8a8070"; tg.fillRect(0, 0, 256, 512);
+    for (let i = 0; i < 900; i++) {
+      tg.fillStyle = (i % 3) ? "#7a7060" : "#9a9080";
+      tg.fillRect((Math.random() * 256) | 0, (Math.random() * 512) | 0, 2 + Math.random() * 3, 1 + Math.random() * 2);
+    }
+    /* sleepers */
+    tg.fillStyle = "#5c4030";
+    for (let y = 0; y < 512; y += 28) tg.fillRect(48, y, 160, 8);
+    /* steel rails */
+    tg.fillStyle = "#c8d0d8"; tg.fillRect(72, 0, 10, 512); tg.fillRect(174, 0, 10, 512);
+    tg.fillStyle = "#e8eef4"; tg.fillRect(74, 0, 4, 512); tg.fillRect(176, 0, 4, 512);
+    const gtex = new THREE.CanvasTexture(tcv); gtex.wrapS = gtex.wrapT = THREE.RepeatWrapping; gtex.repeat.set(1, 5); gtex.colorSpace = THREE.SRGBColorSpace;
+    const ggeo = new THREE.PlaneGeometry(7.2, 220); ggeo.rotateX(-Math.PI / 2);
     const gmat = new THREE.MeshLambertMaterial({ map: gtex });
-    const ground = new THREE.Mesh(ggeo, gmat); ground.position.z = -80; three.add(ground);
-    const wGeo = new THREE.BoxGeometry(0.3, 8, 200), wMat = new THREE.MeshLambertMaterial({ color: 0x252535 });
-    const wallL = new THREE.Mesh(wGeo, wMat); wallL.position.set(-3.7, 4, -80); three.add(wallL);
-    const wallR = new THREE.Mesh(wGeo, wMat); wallR.position.set(3.7, 4, -80); three.add(wallR);
+    const ground = new THREE.Mesh(ggeo, gmat); ground.position.z = -90; three.add(ground);
+
+    /* grass strips beside the tracks */
+    const grassGeo = new THREE.PlaneGeometry(5.5, 220); grassGeo.rotateX(-Math.PI / 2);
+    const grassMat = new THREE.MeshLambertMaterial({ color: 0x4caf50 });
+    const grassL = new THREE.Mesh(grassGeo, grassMat); grassL.position.set(-6.2, -0.02, -90); three.add(grassL);
+    const grassR = new THREE.Mesh(grassGeo, grassMat); grassR.position.set(6.2, -0.02, -90); three.add(grassR);
+    /* darker path edges */
+    const pathMat = new THREE.MeshLambertMaterial({ color: 0x6d9e3a });
+    const pathGeo = new THREE.PlaneGeometry(1.2, 220); pathGeo.rotateX(-Math.PI / 2);
+    const pathL = new THREE.Mesh(pathGeo, pathMat); pathL.position.set(-4.0, -0.01, -90); three.add(pathL);
+    const pathR = new THREE.Mesh(pathGeo, pathMat); pathR.position.set(4.0, -0.01, -90); three.add(pathR);
+
+    /* colorful city buildings scrolling on both sides (Subway Surfers vibe) */
+    const BUILD_COLORS = [0xff6b6b, 0x4ecdc4, 0xffe66d, 0x95e1d3, 0xf38181, 0xaa96da, 0xfcbad3, 0xa8d8ea, 0xff9f43, 0x54a0ff];
+    const sideGroup = new THREE.Group(); three.add(sideGroup);
+    const sideMeshes = [];
+    function makeBuilding(xSide) {
+      const g = new THREE.Group();
+      const w = 2.4 + Math.random() * 2.2, h = 4 + Math.random() * 9, d = 2.2 + Math.random() * 2;
+      const col = BUILD_COLORS[(Math.random() * BUILD_COLORS.length) | 0];
+      const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: col }));
+      body.position.y = h * 0.5; g.add(body);
+      /* windows */
+      const winMat = new THREE.MeshBasicMaterial({ color: 0xfff8dc });
+      const cols = 2 + ((Math.random() * 3) | 0), rows = 3 + ((Math.random() * 5) | 0);
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+        if (Math.random() < 0.15) continue;
+        const win = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.35, 0.08), winMat);
+        win.position.set((c - (cols - 1) / 2) * 0.55, 1.2 + r * 1.15, d * 0.5 * (xSide < 0 ? 1 : -1) * 0.02 + (xSide < 0 ? d * 0.51 : -d * 0.51));
+        g.add(win);
+      }
+      /* roof accent */
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(w * 1.05, 0.25, d * 1.05), new THREE.MeshLambertMaterial({ color: 0x333333 }));
+      roof.position.y = h + 0.12; g.add(roof);
+      g.position.set(xSide * (7.5 + Math.random() * 3.5), 0, -20 - Math.random() * 160);
+      sideGroup.add(g); sideMeshes.push(g);
+      return g;
+    }
+    for (let i = 0; i < 14; i++) { makeBuilding(-1); makeBuilding(1); }
+
+    /* soft sky billboard (gradient) behind the action */
+    const skyCv = document.createElement("canvas"); skyCv.width = 4; skyCv.height = 256;
+    const sg = skyCv.getContext("2d");
+    const grad = sg.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, "#2a7fd4"); grad.addColorStop(0.45, "#6ec8ff"); grad.addColorStop(0.75, "#b8e8ff"); grad.addColorStop(1, "#e8f6ff");
+    sg.fillStyle = grad; sg.fillRect(0, 0, 4, 256);
+    const skyTex = new THREE.CanvasTexture(skyCv); skyTex.colorSpace = THREE.SRGBColorSpace;
+    const skyPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(90, 50),
+      new THREE.MeshBasicMaterial({ map: skyTex, depthWrite: false, fog: false })
+    );
+    skyPlane.position.set(0, 18, -100); three.add(skyPlane);
+
+    /* low decorative barriers (not tall dark walls) */
+    const wGeo = new THREE.BoxGeometry(0.35, 0.55, 220), wMat = new THREE.MeshLambertMaterial({ color: 0xdfe6ee });
+    const wallL = new THREE.Mesh(wGeo, wMat); wallL.position.set(-3.55, 0.28, -90); three.add(wallL);
+    const wallR = new THREE.Mesh(wGeo, wMat); wallR.position.set(3.55, 0.28, -90); three.add(wallR);
+    const stripeMat = new THREE.MeshLambertMaterial({ color: 0xff6b35 });
+    const stripeGeo = new THREE.BoxGeometry(0.38, 0.12, 220);
+    const stripeL = new THREE.Mesh(stripeGeo, stripeMat); stripeL.position.set(-3.55, 0.58, -90); three.add(stripeL);
+    const stripeR = new THREE.Mesh(stripeGeo, stripeMat); stripeR.position.set(3.55, 0.58, -90); three.add(stripeR);
 
     const LANES = [-2, 0, 2];
-    const hurdleGeo = new THREE.BoxGeometry(1.5, 0.55, 0.4), hurdleMat = new THREE.MeshStandardMaterial({ color: 0xe65b32, roughness: .72 });
-    const wallGeo = new THREE.BoxGeometry(1.9, 2.6, 0.6), wallMat = new THREE.MeshStandardMaterial({ color: 0x8a2a3a, roughness: .8 });
-    const barGeo = new THREE.BoxGeometry(1.9, 0.4, 0.5), barMat = new THREE.MeshStandardMaterial({ color: 0xffa52e, metalness: .18 });
-    const coinGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.06, 16), coinMat = new THREE.MeshStandardMaterial({ color: 0xffd54a, roughness: 0.25, metalness: 0.72, emissive: 0x805000, emissiveIntensity: .22 });
-    const trainMat = new THREE.MeshStandardMaterial({ color: 0x176b88, metalness: .35, roughness: .42 });
-    const glassMat = new THREE.MeshStandardMaterial({ color: 0x9de8ff, metalness: .25, roughness: .18, emissive: 0x16445c });
-    const hazardMat = new THREE.MeshStandardMaterial({ color: 0xffb52e, roughness: .65 });
-    const crateMat = new THREE.MeshStandardMaterial({ color: 0x9a6034, roughness: .9 });
+    const hurdleGeo = new THREE.BoxGeometry(1.5, 0.55, 0.4), hurdleMat = new THREE.MeshStandardMaterial({ color: 0xff5722, roughness: .55 });
+    const wallGeo = new THREE.BoxGeometry(1.9, 2.6, 0.6), wallMat = new THREE.MeshStandardMaterial({ color: 0xe53935, roughness: .7 });
+    const barGeo = new THREE.BoxGeometry(1.9, 0.4, 0.5), barMat = new THREE.MeshStandardMaterial({ color: 0xffc107, metalness: .2 });
+    const coinGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.07, 18), coinMat = new THREE.MeshStandardMaterial({ color: 0xffd700, roughness: 0.2, metalness: 0.85, emissive: 0xffa000, emissiveIntensity: 0.45 });
+    const trainMat = new THREE.MeshStandardMaterial({ color: 0x1e88e5, metalness: .4, roughness: .35 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0xb3e5fc, metalness: .3, roughness: .15, emissive: 0x4fc3f7, emissiveIntensity: 0.15 });
+    const hazardMat = new THREE.MeshStandardMaterial({ color: 0xffca28, roughness: .55 });
+    const crateMat = new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: .85 });
     const obstacleMaterials = [trainMat, glassMat, hazardMat, crateMat];
 
     const S = {
@@ -320,7 +388,8 @@ export const PhoneGames = {
         });
       }
       dust.forEach((d) => d.m.material.dispose());
-      [hurdleGeo, hurdleMat, wallGeo, wallMat, barGeo, barMat, coinGeo, coinMat, ...obstacleMaterials, shGeo, shMat, ggeo, gmat, gtex, wGeo, wMat, dustGeo].forEach((x) => x && x.dispose && x.dispose());
+      [hurdleGeo, hurdleMat, wallGeo, wallMat, barGeo, barMat, coinGeo, coinMat, ...obstacleMaterials, shGeo, shMat, ggeo, gmat, gtex, wGeo, wMat, dustGeo, grassGeo, grassMat, pathGeo, pathMat, stripeGeo, stripeMat, skyTex].forEach((x) => x && x.dispose && x.dispose());
+      try { sideMeshes.forEach((b) => { b.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m && m.dispose && m.dispose()); }); }); } catch (e) {}
       try { renderer.dispose(); renderer.forceContextLoss(); } catch (e) {}
     };
 
@@ -339,6 +408,14 @@ export const PhoneGames = {
         if (S.t > 1) S.speed = 8 + Math.min(18, (S.t - 1) * 0.5);
         S.distance += S.speed * dt;
         gtex.offset.y = (gtex.offset.y + (S.speed * dt) / 50) % 1;
+        /* recycle colorful side buildings so the city keeps rushing past */
+        for (const b of sideMeshes) {
+          b.position.z += S.speed * dt;
+          if (b.position.z > 12) {
+            b.position.z -= 180 + Math.random() * 40;
+            b.position.x = Math.sign(b.position.x) * (7.5 + Math.random() * 3.5);
+          }
+        }
         ctl.pos.z += S.speed * dt; ctl._intentSpeed = S.speed; ctl._emoteTimer = 0; ctl._emoteName = null;
 
         if (character) character.position.x += (LANES[S.lane] - character.position.x) * Math.min(1, dt * 14);
@@ -385,9 +462,9 @@ export const PhoneGames = {
         slide.shake = Math.max(0, slide.shake - dt);
         const sh = 0;   /* shake removed */
         if (character) {
-          camera.position.x += (character.position.x * 0.3 - camera.position.x) * Math.min(1, dt * 5);
-          camera.position.y = CAM_Y - 0.6 * dip + sh;
-          camera.lookAt(character.position.x * 0.4, 1.2 + S.jumpY * 0.5 - 0.3 * dip, -6);
+          camera.position.x += (character.position.x * 0.28 - camera.position.x) * Math.min(1, dt * 5);
+          camera.position.y = CAM_Y - 0.55 * dip + sh;
+          camera.lookAt(character.position.x * 0.35, 1.4 + S.jumpY * 0.45 - 0.25 * dip, -8);
         }
 
         if (S.over) {
