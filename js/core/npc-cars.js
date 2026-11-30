@@ -421,6 +421,23 @@ export const NPC_Cars = {
         target = Math.min(target, Math.max(0, o.speed * 0.9 + gap * 0.8));
       }
 
+      /* people in the lane ahead: slow down and stop short instead of running them over (gives up after 7 s) */
+      if ((car._pw || 0) > 11) car._pw = 0;
+      let _pedHold = false;
+      if ((car._pw || 0) <= 7) {
+        const _pl = window.__ph3d_npcsList && window.__ph3d_npcsList();
+        if (_pl) for (const n of _pl) {
+          if (!n.ctl || n.dead || n._fly || n.state === "sitting" || n.state === "dying") continue;
+          const px_ = n.ctl.pos.x - car.mesh.position.x, pz_ = n.ctl.pos.z - car.mesh.position.z;
+          if (px_ > 16 || px_ < -16 || pz_ > 16 || pz_ < -16) continue;
+          const ahead = px_ * fx + pz_ * fz;
+          if (ahead <= 1.5 || ahead > 15) continue;
+          if (Math.abs(px_ * fz - pz_ * fx) > 2.5) continue;
+          target = Math.min(target, Math.max(0, ahead - 3.4) * 0.7); _pedHold = true;
+        }
+      }
+      if (_pedHold && car.speed < 0.5) car._pw = (car._pw || 0) + dt; else if (!_pedHold && (car._pw || 0) <= 7) car._pw = 0; else if ((car._pw || 0) > 7) car._pw += dt;
+
       const accel = target > car.speed ? 5 : 12;
       car.speed += Math.sign(target - car.speed) * Math.min(Math.abs(target - car.speed), accel * dt);
 
