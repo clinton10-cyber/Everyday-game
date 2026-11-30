@@ -48,6 +48,7 @@ import { ObjectiveHUD } from "../ui/objective-hud.js";
 import { WalkActions } from "../core/walk-actions.js";
 import { askAndRoute } from "../core/landmark-routing.js";
 import { createPropCuller } from "../core/prop-culler.js";
+import { createBuildingCuller } from "../core/building-culler.js";
 import { Kidnap } from "../core/kidnap.js";
 import { disposeObject3D } from "../core/disposer.js";
 import { isTyping } from "../core/typing-guard.js";
@@ -341,15 +342,18 @@ async function _driveInner(params, router) {
     polygonOffsetUnits: -4,
   });
 
+  const cityChunkMeshes = [];
   for (const g of city.baseChunks) {
     const m = new THREE.Mesh(g, baseMat);
     m.matrixAutoUpdate = false; m.renderOrder = 0;
     three.add(m);
+    cityChunkMeshes.push(m);
   }
   for (const g of city.detailChunks) {
     const m = new THREE.Mesh(g, detailMat);
     m.matrixAutoUpdate = false; m.renderOrder = 1;
     three.add(m);
+    cityChunkMeshes.push(m);
   }
 
   /* Endless surroundings: the city ground is only ~1.4 km wide, so flying out used to show nothing but sky.
@@ -1988,6 +1992,13 @@ const POLICE_MODEL_CORRECTION = -Math.PI / 2;
   /* distance-cull loose props: parked cars, street furniture, pickups (see core/prop-culler.js) */
   const _propCuller = createPropCuller(three, camera, { range: POTATO ? 90 : LOW ? 130 : TIER === "high" ? 300 : 200 });
   window.__ph3d_propCuller = _propCuller;
+  /* Building chunks: only draw what is in camera view on the ground; show everything while flying */
+  const _buildingCuller = createBuildingCuller(camera, cityChunkMeshes, {
+    range: POTATO ? 280 : LOW ? 340 : TIER === "high" ? 520 : 420,
+    flyAlt: 18,
+    interval: 0.2,
+  });
+  window.__ph3d_buildingCuller = _buildingCuller;
 
   return {
     three, camera, controls: { update: function () {} },
@@ -2003,6 +2014,7 @@ const POLICE_MODEL_CORRECTION = -Math.PI / 2;
     hint: "",
     dispose: function () {
       try { _propCuller.dispose(); window.__ph3d_propCuller = null; } catch (_) {}
+      try { _buildingCuller.dispose(); window.__ph3d_buildingCuller = null; } catch (_) {}
       try { _unWardrobe(); if (_wdRaf) cancelAnimationFrame(_wdRaf); } catch (_) {}
       try { Sfx.stopAll(); } catch (_) {}
       window.__ph3d_world_aabbs = null;
@@ -2077,6 +2089,12 @@ try {
     _upd: function (dt, t) {
       try { Weather.tick(dt); } catch (e) {}
       try { _propCuller.update(dt); } catch (e) {}
+      try {
+        const flying = (mode === "drive" && model === "skyfury")
+          || (mode === "walk" && jet && jet.on && walker && !walker.onGround && !walker.ragdoll)
+          || (camera.position.y > 22);
+        _buildingCuller.update(dt, { flying, altitude: camera.position.y });
+      } catch (e) {}
       try {
         /* speed blur: cars start to blur at ~35% of top speed; wing flight always blurs, jetpack lightly */
         let _fx = 0;
