@@ -21,6 +21,7 @@ import { buildSkyfury, updateSkyfuryThrottle } from "../vehicles/skyfury.js";
 import { addCarDoors, setDoorTarget, updateDoors, doorPoints, isDoorOpen } from "../vehicles/car-doors.js";
 import { buildCharacter, HIP_HEIGHT, attachPhone, liveApplyConfig } from "../characters/lowpoly.js";
 import { Wardrobe } from "../core/wardrobe.js";
+import { HeroPowers } from "../core/hero-powers.js";
 import { Combat } from "../core/combat.js";
 import { Weapons } from "../core/guns.js";
 import { createJetpack } from "../core/jetpack.js";
@@ -1451,6 +1452,18 @@ const POLICE_MODEL_CORRECTION = -Math.PI / 2;
   const _jetRelease = () => { jet.thrust = false; if (jet.on) walkJumpBtn.classList.remove("h-flash"); };
   ["pointerup", "pointercancel", "pointerleave"].forEach(k => walkJumpBtn.addEventListener(k, _jetRelease));
 
+  /* HERO POWER: every hero costume has one special power (core/hero-powers.js). Tap POWER or press V. */
+  const heroBtn = document.createElement("button");
+  heroBtn.id = "ph3d-hero-power"; heroBtn.textContent = "POWER";
+  heroBtn.style.cssText = "display:none;cursor:pointer;pointer-events:auto;touch-action:manipulation;";
+  document.body.appendChild(heroBtn);
+  const _heroCtx = () => ({ walker, character, scene: three, NPCs, Combat, CrashFX, toast: (t) => { try { window.__ph3d_phone && window.__ph3d_phone._toast(t); } catch (e) {} },
+    setFlight: (on) => { window.__ph3d_heroWings = !!on; jet.on = !!on; jet.thrust = !!on; walkFlyBtn.classList.toggle("is-on", !!on); } });
+  const _heroGo = () => { if (mode !== "walk") return; const c = Wardrobe.config && Wardrobe.config.costume; if (c) HeroPowers.trigger(c, _heroCtx()); };
+  heroBtn.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); _heroGo(); }, { passive: false });
+  const _onKeyHero = e => { if (e.code === "KeyV" && !e.repeat && !/INPUT|TEXTAREA/.test((e.target || {}).tagName || "")) _heroGo(); };
+  window.addEventListener("keydown", _onKeyHero);
+
   /* Jetpack: FLY toggles it; then hold JUMP (or Space) to thrust. Joystick + look drag steer as normal. */
   const walkFlyBtn = document.createElement("button");
   walkFlyBtn.id = "ph3d-walk-fly"; walkFlyBtn.textContent = "JETPACK";
@@ -2028,7 +2041,7 @@ const POLICE_MODEL_CORRECTION = -Math.PI / 2;
       try { Sfx.stopAll(); } catch (_) {}
       window.__ph3d_world_aabbs = null;
       window.removeEventListener("keydown", onKD);
-      window.removeEventListener("keydown", _onKeyFly); try { walkFlyBtn.remove(); jetVis.dispose(); } catch (e) {}
+      window.removeEventListener("keydown", _onKeyFly); window.removeEventListener("keydown", _onKeyHero); try { heroBtn.remove(); HeroPowers.reset(); window.__ph3d_heroWings = false; } catch (e) {} try { walkFlyBtn.remove(); jetVis.dispose(); } catch (e) {}
       try { speedFx.dispose(); } catch (e) {}
       window.removeEventListener("keyup", onKU);
       window.removeEventListener("ph3d-typing", onTyping);
@@ -2123,6 +2136,8 @@ try {
       walkRunBtn.style.display = (mode === "walk") ? "block" : "none";
       walkJumpBtn.style.display = (mode === "walk") ? "block" : "none";
       walkFlyBtn.style.display = (mode === "walk") ? "block" : "none";
+      { const hc = Wardrobe.config && Wardrobe.config.costume, hp = mode === "walk" && HeroPowers.powerFor(hc); heroBtn.style.display = hp ? "block" : "none";
+        if (hp) { const c = HeroPowers.cooldown(); heroBtn.textContent = hp.icon + " " + (c > 0 ? Math.ceil(c) + "s" : hp.name.toUpperCase()); heroBtn.style.opacity = c > 0 ? 0.55 : 1; } }
       if (mode !== "walk" && jet.on) { jet.on = false; jet.thrust = false; walkFlyBtn.classList.remove("is-on"); walkFlyBtn.textContent = "JETPACK"; }
       hornBtn.style.display = (mode === "drive") ? "block" : "none";
 
@@ -2527,9 +2542,10 @@ try {
           const jm = Math.sqrt(mx * mx + mz * mz);
           if (jm > 1) { mx /= jm; mz /= jm; }
 
+          HeroPowers.update(dt, _heroCtx());
           const run = walkRunHold || !!(keys.ShiftLeft || keys.ShiftRight);
           const _jetFly = jet.on && !walker.onGround;
-          const sp = (_jetFly ? WALK_SPEED * (hasWingFlight() ? (run ? WING_FLIGHT.driveRun : WING_FLIGHT.driveWalk) : (run ? 7.5 : 5)) : (run ? WALK_SPEED * 1.7 : WALK_SPEED)) * (window.__ph3d_moveSpeed || 1) * 1 * (walker._carryMul || 1) * (Weather.walkMul || 1);
+          const sp = (_jetFly ? WALK_SPEED * (hasWingFlight() ? (run ? WING_FLIGHT.driveRun : WING_FLIGHT.driveWalk) : (run ? 7.5 : 5)) : (run ? WALK_SPEED * 1.7 : WALK_SPEED)) * (window.__ph3d_moveSpeed || 1) * HeroPowers.speedMul * (walker._carryMul || 1) * (Weather.walkMul || 1);
 
           const camFx = Math.sin(walkCameraYaw), camFz = Math.cos(walkCameraYaw);
           const camRx = Math.cos(walkCameraYaw), camRz = -Math.sin(walkCameraYaw);

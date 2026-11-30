@@ -152,7 +152,7 @@ export function attachCosmeticWings(root) {
 }
 /* Equipped wings give true flight: no jetpack or fuel needed, and far faster than the jetpack (jetpack = x2.8 / drive x5). */
 export const WING_FLIGHT = { speedMul: 7.5, driveWalk: 9, driveRun: 14, climb: 22, accel: 80 };
-export function hasWingFlight() { try { return !!getEquippedWing(); } catch { return false; } }
+export function hasWingFlight() { try { return !!getEquippedWing() || !!window.__ph3d_heroWings; } catch { return false; } }
 export function updateCosmeticWings(root, time, posture = {}) {
   const g = root?.getObjectByName("everyday-cosmetic-wings"); if (!g) return;
   const hidden = posture.state === "lying" || posture.state === "falling" || posture.flip === true || posture.falling === true;
