@@ -172,7 +172,7 @@ export const COSTUME_INFO = {
                outfit: { topStyle: "longsleeve", topColor: "P", topPattern: "solid", bottomStyle: "leggings", bottomColor: "#1f2b3a", bottomPattern: "solid", shoeStyle: "boots", shoeColor: "#1f2b3a" } },
   hero_regent:    { body: { build: 0.3, height: 1.1 }, icon: "🜲", label: "Obsidian Regent", price: 22000, P: "#221a30", S: "#d5d8e4",
                outfit: { topStyle: "longsleeve", topColor: "P", topPattern: "solid", bottomStyle: "leggings", bottomColor: "P", bottomPattern: "solid", shoeStyle: "boots", shoeColor: "#6a2a9a" } },
-  hero_titan:     { body: { build: 0.95, height: 1.12 }, icon: "🏋️", label: "Ironclad Titan", price: 20000, P: "#d98a2f", S: "#434a56",
+  hero_titan:     { body: { build: 1, height: 1.42, width: 1.38 }, icon: "🏋️", label: "Ironclad Titan", price: 20000, P: "#d98a2f", S: "#434a56",
                outfit: { topStyle: "tank", topColor: "S", topPattern: "solid", bottomStyle: "cargo", bottomColor: "S", bottomPattern: "solid", shoeStyle: "boots", shoeColor: "#1c1f25" } },
   hero_shadow:    { body: { build: -0.3, height: 1.0 }, icon: "🌑", label: "Shadow Talon", price: 18000, P: "#2a2d3b", S: "#f1f1f6",
                outfit: { topStyle: "longsleeve", topColor: "P", topPattern: "solid", bottomStyle: "tracksuit", bottomColor: "P", bottomPattern: "solid", shoeStyle: "boots", shoeColor: "P" } },
@@ -461,7 +461,7 @@ export const Wardrobe = {
     for (const [k, v] of Object.entries(info.outfit || {})) out[k] = v === "P" ? P : v === "S" ? S : v;
     out._costume = { name: config.costume, P, S };
     if (info.skin) out._skin = info.skin;
-    if (info.body) { out.build = info.body.build; out.bodyHeight = info.body.height; }   /* hero costumes come with their own body shape */
+    if (info.body) { out.build = info.body.build; out.bodyHeight = info.body.height; out.bodyWidth = info.body.width || 1; }   /* hero costumes come with their own body shape */
     return out;
   },
 
