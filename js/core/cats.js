@@ -4,6 +4,7 @@ import { Pocket, POCKET_ITEMS } from "./pocket.js";
 import { Multiplayer } from "./multiplayer.js";
 import { Surfaces } from "./surfaces.js";
 import { buildCat, tickCatModel, triggerCatReaction, PALETTE_NAMES } from "../characters/cat.js";
+import { Blood } from "./blood.js";
 
 const CAT_NAMES = ["Whiskers","Shadow","Tigger","Momo","Biscuit","Pepper","Nala",
                    "Simba","Cleo","Oscar","Boots","Socks","Mittens","Muffin"];
@@ -136,18 +137,21 @@ export const Cats = {
     return { ok:true };
   },
 
-  /* Kill — used by weapons and crime system.
-     Hitting / killing a cat is NOT a crime that raises the police alert. */
+  /* Kill — used by the live guns. Not a crime, no police alert. */
   kill(catId, byId){
     const c = this.list.find(x => x.id === catId);
     if(!c || !c.alive) return false;
     c.alive = false;
-    c.dying = 2.5;
+    c.dying = 2.4;
+    if (c.group) c.group.rotation.z = 0.35;
+    try {
+      Blood.spray(this.scene, c.x, (c.y || 0) + 0.28, c.z, { count: 20, spread: 3.6, floorY: c.y || 0 });
+      Blood.splat(this.scene, c.x, c.z, c.y || 0, 0.5);
+    } catch (e) {}
+    try { window.__ph3d_phone && window.__ph3d_phone._toast("Cat killed"); } catch (e) {}
     if(Multiplayer.ready){
       Multiplayer.action("cat-kill", { catId, by: byId || (Multiplayer.self && Multiplayer.self.id) });
     }
-    /* Previously this called Crime.addEvent("kill", 25) which could get the player arrested.
-       Cats are wildlife / pets — no wanted level for hitting them. */
     return true;
   },
 
@@ -196,8 +200,9 @@ export const Cats = {
             if(o.material) o.material.dispose();
           });
         } else {
-          c.group.rotation.z += dt * 4;
-          c.group.position.y = Math.max(0, c.group.position.y - dt * 0.8);
+          const flop = Math.min(1.45, (c.group.rotation.z || 0) + dt * 5);
+          c.group.rotation.z = flop;
+          c.group.position.y = Math.max((c.y || 0) - 0.02, c.group.position.y - dt * 1.1);
         }
         continue;
       }
@@ -300,22 +305,22 @@ export const Cats = {
     c.state = "follow";
   },
 
-  /* Used by weapons.js hitscan */
+  /* Ray vs a live cat. Returns the closest cat, with _hitT = distance along the ray. */
   hitTest(fromVec, dirVec, range){
     let best = null, bestT = range;
+    const fx = fromVec.x, fy = fromVec.y, fz = fromVec.z;
+    const dxd = dirVec.x, dyd = dirVec.y, dzd = dirVec.z;
     for(const c of this.list){
       if(!c.alive) continue;
-      const ox = c.x - fromVec.x;
-      const oz = c.z - fromVec.z;
-      const oy = 0.4 - fromVec.y;
-      const t = ox*dirVec.x + oy*dirVec.y + oz*dirVec.z;
-      if(t < 0 || t > bestT) continue;
-      const cx = fromVec.x + dirVec.x*t;
-      const cy = fromVec.y + dirVec.y*t;
-      const cz = fromVec.z + dirVec.z*t;
-      const dx = cx - c.x, dy = cy - 0.4, dz = cz - c.z;
-      if(dx*dx + dy*dy + dz*dz < 0.36){
+      const hy = (c.y || 0) + 0.22;
+      const ox = c.x - fx, oy = hy - fy, oz = c.z - fz;
+      const t = ox * dxd + oy * dyd + oz * dzd;
+      if(t < 0.15 || t > bestT) continue;
+      const px = fx + dxd * t, py = fy + dyd * t, pz = fz + dzd * t;
+      const dx = px - c.x, dy = py - hy, dz = pz - c.z;
+      if(dx * dx + dy * dy + dz * dz < 0.38 * 0.38){
         bestT = t;
+        c._hitT = t;
         best = c;
       }
     }

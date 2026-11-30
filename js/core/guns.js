@@ -12,6 +12,7 @@ import { ShotFX } from "./shot-fx.js";
 import { FlashPool } from "./flash-pool.js";
 import { RocketLauncher } from "./bazooka.js";
 import { GUN_STANCE, STANCE_PITCHES, STANCE_LEGS, STANCE_DROP } from "./gun-stances.js";
+import { Cats } from "./cats.js";
 
 /* ── Pistol: real Glock-class dimensions ───────────────────────
    Total length 0.20m, height 0.14m, slide width 0.03m.
@@ -677,6 +678,22 @@ export class Gun {
       }
     }
 
+    /* A cat in front of the person (or the wall) is a kill. Any gun, one hit. */
+    try {
+      const cat = Cats.hitTest(origin, dir, bestT);
+      if (cat && cat._hitT != null && cat._hitT < bestT) {
+        bestT = cat._hitT;
+        bestPart = "torso";
+        const victim = cat;
+        bestHit = {
+          _isCat: true,
+          hp: 1,
+          x: victim.x, y: victim.y || 0, z: victim.z,
+          onHit: () => { try { Cats.kill(victim.id); } catch (e) {} },
+        };
+      }
+    } catch (e) {}
+
     /* where the bullet ended (hit point / wall / ground / max range) */
     const endPt = new THREE.Vector3(origin.x + dir.x * bestT, origin.y + dir.y * bestT, origin.z + dir.z * bestT);
     let surface = bestHit ? "flesh" : (wallT < this.range ? "solid" : null);
@@ -726,7 +743,7 @@ export class Gun {
         scene: this.controls.scene, muzzle: muzzleWorld, origin, dir, end: endPt, type: this.type,
         camera: c.camera || null, scoped: !!(c.aiming && (this.type === "sniper" || this.type === "shotgun")),
         part: bestPart, hit: !!bestHit, dmg: shotDmg, surface, floorY: c.floorY || 0,
-        killed: !!bestHit && wasAlive && bestHit.hp !== undefined && bestHit.hp <= 0,
+        killed: !!bestHit && !bestHit._isCat && wasAlive && bestHit.hp !== undefined && bestHit.hp <= 0,
       });
     } catch (e) {}
   }
