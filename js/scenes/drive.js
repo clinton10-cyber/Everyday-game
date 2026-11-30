@@ -426,7 +426,7 @@ async function _driveInner(params, router) {
   /* World objects */
   try {
     WorldObjects.init(three);
-    WorldObjects.seedCity(three, POTATO ? 40 : LOW ? 80 : 200, GRID_RADIUS, BLOCK_SIZE, ROAD_W);
+    WorldObjects.seedCity(three, POTATO ? 28 : LOW ? 55 : 130, GRID_RADIUS, BLOCK_SIZE, ROAD_W);
     window.__ph3d_world_objects = WorldObjects;
   } catch (e) { console.warn("[drive] WorldObjects:", e); }
   await _yieldToBrowser();
@@ -1881,18 +1881,18 @@ const POLICE_MODEL_CORRECTION = -Math.PI / 2;
   /* ── NPCs ─────────────────────────────────────────────────── */
   try {
     NPCs.spawn(three, {
-      count: POTATO ? 10 : LOW ? 18 : 30,       // was 36 / 60 — cuts ~1200 draw calls
+      count: POTATO ? 7 : LOW ? 12 : 22,       // reduced a bit for lag
       aabbs: worldAABBs,
       roleSpots: compounds,
     });
-    NPCs.visRange = POTATO ? 70 : LOW ? 100 : 150;   /* people beyond this are hidden (they are tiny dots in the fog anyway) */
+    NPCs.visRange = POTATO ? 60 : LOW ? 85 : 120;   /* people beyond this are hidden (they are tiny dots in the fog anyway) */
     console.log("[drive] pedestrian groups:", NPCs.list.length);
   } catch (e) { console.warn("[drive] NPCs failed:", e); }
 
   /* ── NPC cars ─────────────────────────────────────────────── */
   try {
     NPC_Cars.spawn(three, {
-      count: POTATO ? 8 : LOW ? 18 : 36,
+      count: POTATO ? 6 : LOW ? 12 : 24,
       aabbs: worldAABBs,
       roads: city.roads,
       getPlayerState: () => window.__ph3d_drive.getPlayerState(),
