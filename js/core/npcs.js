@@ -514,6 +514,37 @@ function _findRoute(x0, z0, x1, z1) {
   return out;
 }
 
+/* ── drive-scene helpers: out-of-sight placement + traffic awareness ─────────────────────────── */
+function _camFwd() {
+  try { const r = window.__ph3d_router, c = r && r.current && r.current.camera; if (!c) return null;
+        const e = c.matrixWorld.elements; return { x: c.position.x, z: c.position.z, fx: -e[8], fz: -e[10] }; } catch (e) { return null; }
+}
+/* would a person appearing at (x,z) be seen popping in? (in front of the camera and inside draw range) */
+function _spotVisible(x, z, range) {
+  const c = _camFwd(); if (!c) return false;
+  const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz) || 1;
+  if (d > range) return false;
+  return (dx * c.fx + dz * c.fz) / (d * (Math.hypot(c.fx, c.fz) || 1)) > 0.2;
+}
+function _nearestOnPath(path, x, z) {
+  let bu = 0, bd = 1e9;
+  for (let k = 0; k <= 36; k++) { const u = k / 36, q = pointAtU(path, u), d = Math.hypot(q.x - x, q.z - z); if (d < bd) { bd = d; bu = u; } }
+  return { u: bu, d: bd };
+}
+/* is a moving car (AI traffic or the player's) about to sweep through this spot within ~1.8 s? */
+function _carThreat(x, z, pl) {
+  const test = (cx, cz, vx, vz) => {
+    const sp2 = vx * vx + vz * vz; if (sp2 < 2.25) return false;            /* crawling / parked cars are no threat */
+    const rx = cx - x, rz = cz - z; if (rx * rx + rz * rz > 324) return false;
+    const dot = rx * vx + rz * vz; if (dot >= 0) return false;              /* driving away */
+    const t = Math.min(2.4, -dot / sp2), mx = rx + vx * t, mz = rz + vz * t;
+    return mx * mx + mz * mz < 16;
+  };
+  const cars = (window.__ph3d_npc_cars && window.__ph3d_npc_cars.list) || [];
+  for (const c of cars) { if (c.dead || !c.mesh) continue; if (test(c.mesh.position.x, c.mesh.position.z, c.vx || 0, c.vz || 0)) return true; }
+  return !!(pl && test(pl.x, pl.z, pl.vx, pl.vz));
+}
+
 export const NPCs = {
   list: [],
 
@@ -944,7 +975,7 @@ export const NPCs = {
       let bd = 1e9;
       for (let k = 0; k < 14; k++) {
         const u = rnd(), pp = pointAtU(npc.path, u), d = Math.hypot(pp.x - px, pp.z - pz);
-        if (d > 22 && d < 150 && d < bd) { bd = d; npc.pathU = u; x = pp.x; z = pp.z; }
+        if (d > 22 && d < 150 && d < bd && !_spotVisible(pp.x, pp.z, this.visRange || 220)) { bd = d; npc.pathU = u; x = pp.x; z = pp.z; }
       }
     }
     npc.ctl.pos.x = x; npc.ctl.pos.z = z; npc.group.position.set(x, npc._baseY || 0, z); npc.group.visible = true;
@@ -985,7 +1016,7 @@ export const NPCs = {
     if (!rt || Math.hypot(rt.tx - tx, rt.tz - tz) > 1.5 || now > rt.until) {
       const pts = _findRoute(px, pz, tx, tz);
       if (pts === undefined) { if (!rt) return false; }       /* path budget used: keep old route this frame */
-      else if (pts === null) {
+      else if (pts === null || !pts.length) {
         /* unreachable: slide along whatever is open instead of freezing against the wall */
         npc._rt = { tx, tz, pts: [[tx, tz]], i: 0, until: now + 1500, lastD: 1e9, stuck: 0, direct: true };
       } else npc._rt = { tx, tz, pts, i: 0, until: now + 6000, lastD: 1e9, stuck: 0 };
@@ -994,6 +1025,7 @@ export const NPCs = {
     while (r.i < r.pts.length - 1 && Math.hypot(r.pts[r.i][0] - px, r.pts[r.i][1] - pz) < 0.9) r.i++;
     /* aim a little past the current corner so turns are arcs, not pivots */
     const w = r.pts[r.i], w2 = r.pts[Math.min(r.i + 1, r.pts.length - 1)];
+    if (!w || !w2) { npc._rt = null; return false; }
     const dw = Math.hypot(w[0] - px, w[1] - pz);
     const bl = r.i < r.pts.length - 1 ? Math.max(0, 1 - dw / 2.2) * 0.55 : 0;
     const ax = w[0] + (w2[0] - w[0]) * bl - px, az = w[1] + (w2[1] - w[1]) * bl - pz;
@@ -1644,7 +1676,14 @@ export const NPCs = {
 
   tick(dt, playerX, playerZ) {
     const _all = _aabbs; _aabbsAll = _all;
-    try { return this._tickInner(dt, playerX, playerZ); } finally { _aabbs = _all; }
+    try { return this._tickInner(dt, playerX, playerZ); }
+    catch (e) {
+      /* one bad NPC must not stall everybody else's update (an exception here used to abort the whole frame): reset it */
+      const bad = this._cur;
+      if (bad) { bad._rt = null; bad.state = "idle"; bad.stateT = 1; bad.moveSpeed = 0; }
+      if (!this._errLogged) { this._errLogged = true; console.warn("[npcs] tick error, NPC reset:", e); }
+    }
+    finally { _aabbs = _all; }
   },
 
   _tickInner(dt, playerX, playerZ) {
@@ -1666,8 +1705,15 @@ export const NPCs = {
         ? window.__ph3d_drive.getPlayerState() : null;
     } catch (e) {}
 
+    let plVel = null;                                   /* the player's car, so pedestrians mind it too */
+    if (driveState && driveState.mode === "drive") {
+      const L = this._plLast;
+      if (L && dt > 0) plVel = { x: driveState.x, z: driveState.z, vx: (driveState.x - L.x) / dt, vz: (driveState.z - L.z) / dt };
+      this._plLast = { x: driveState.x, z: driveState.z };
+    } else this._plLast = null;
+
     for (let i = this.list.length - 1; i >= 0; i--) {
-      const npc = this.list[i];
+      const npc = this.list[i]; this._cur = npc;
       _aabbs = _aabbsForLevel(_aabbsAll, npc._lvl || 0);
 
       if (npc.dead && npc.seatTarget) { npc.seatTarget.taken = false; npc.seatTarget = null; }
@@ -2067,6 +2113,10 @@ export const NPCs = {
         } else {
           const speed = 1.15 * Math.min(npc.speedMult || 1, 1.05) * Math.min(npc.path.speed || 1, 1.2);
           const { total } = getSegs(npc.path);
+          /* mind the traffic: hold at the kerb while a moving car is about to sweep through (gives up after 6 s) */
+          const _thr = _carThreat(npc.ctl.pos.x, npc.ctl.pos.z, plVel);
+          if (_thr && (npc._tw || 0) < 6) { npc._tw = (npc._tw || 0) + dt; npc.state = "idle"; npc.stateT = 0.3; npc.moveSpeed = 0; continue; }
+          if (!_thr) npc._tw = 0;
           const du = (speed * dt) / total;
           npc.pathU += du * npc.pathDir;
 
@@ -2097,6 +2147,7 @@ export const NPCs = {
                 const u = Math.random(), q = pointAtU(npc.path, u);
                 if (!this._free(q.x, q.z, 0.6)) continue;
                 const d2 = (q.x - npc.ctl.pos.x) ** 2 + (q.z - npc.ctl.pos.z) ** 2;
+                if (d2 > 400 && npc.group.visible !== false) continue;     /* seen? only ever hop a few metres */
                 if (d2 < bd) { bd = d2; bu = u; }
               }
               if (bu != null) npc.pathU = bu;
@@ -2105,8 +2156,10 @@ export const NPCs = {
             npc.state = "idle"; npc.stateT = 0.5; npc.moveSpeed = 0;
             continue;
           } else {
-            npc.ctl.pos.x = p.x;
-            npc.ctl.pos.z = p.z;
+            /* glide back onto the path instead of snapping (after a flee, a shove, a reroute...) */
+            const _ox = p.x - npc.ctl.pos.x, _oz = p.z - npc.ctl.pos.z, _od = Math.hypot(_ox, _oz);
+            if (_od > 0.9 && _od < 30) { const k = Math.min(1, (speed * 1.7 * dt) / _od); npc.ctl.pos.x += _ox * k; npc.ctl.pos.z += _oz * k; }
+            else { npc.ctl.pos.x = p.x; npc.ctl.pos.z = p.z; }
             npc.stuckTimer = Math.max(0, (npc.stuckTimer || 0) - dt * 2);
           }
 
@@ -2139,14 +2192,18 @@ export const NPCs = {
             npc.repathTimer = (npc.repathTimer || rBetween(25, 50)) - dt;
             if (npc.repathTimer <= 0) {
               const pool = NPC_PATHS.filter(pp => pp.id !== npc.path.id);
+              const seen = npc.group.visible !== false;
               if (pool.length) {
-                const next = pool[Math.floor(rnd() * pool.length)];
-                npc.path = next;
-                npc.pathU = rnd();
-                npc.pathDir = rnd() < 0.5 ? 1 : -1;
-                const np = pointAtU(npc.path, npc.pathU);
-                npc.ctl.pos.x = np.x; npc.ctl.pos.z = np.z;
-                npc.group.position.set(np.x, 0, np.z);
+                if (!seen) {                                  /* out of sight: free to move on to any path */
+                  const next = pool[Math.floor(rnd() * pool.length)];
+                  npc.path = next; npc.pathU = rnd(); npc.pathDir = rnd() < 0.5 ? 1 : -1;
+                  const np = pointAtU(npc.path, npc.pathU);
+                  npc.ctl.pos.x = np.x; npc.ctl.pos.z = np.z; npc.group.position.set(np.x, 0, np.z);
+                } else {                                      /* seen: only turn onto a path that crosses where they already stand */
+                  let best = null;
+                  for (const pp of pool) { const q = _nearestOnPath(pp, npc.ctl.pos.x, npc.ctl.pos.z); if (q.d < 7 && (!best || q.d < best.d)) best = { pp, u: q.u, d: q.d }; }
+                  if (best) { npc.path = best.pp; npc.pathU = best.u; npc.pathDir = rnd() < 0.5 ? 1 : -1; }
+                }
               }
               npc.repathTimer = rBetween(25, 50);
             }
@@ -2261,7 +2318,7 @@ export const NPCs = {
             const u = Math.random();
             const pp = pointAtU(npc.path, u);
             const d = Math.hypot(pp.x - px, pp.z - pz);
-            if (d > 60 && d < 140 && d < bestD) { bestU = u; bestD = d; }
+            if (d > 60 && d < 260 && d < bestD && !_spotVisible(pp.x, pp.z, this.visRange || 220)) { bestU = u; bestD = d; }
           }
           if (bestD < Infinity) {
             npc.pathU = bestU;
