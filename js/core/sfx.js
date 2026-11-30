@@ -334,6 +334,7 @@ export const Sfx = {
      One-shot or looped SFX.
      opts: { x, z, vol, rate, loop } */
   play(key, opts = {}) {
+    if (this._appHidden) return null;
     const def = SFX[key];
     if (!def) return null;
 
@@ -574,7 +575,14 @@ export const Sfx = {
   },
   stopAll() {
     for (const k of _pool.keys()) this.stop(k);
+    try { if (this._lineEl) { this._lineEl.pause(); this._lineEl = null; } } catch (_) {}
   },
+  /** App / tab left the foreground — silence everything until resume */
+  setAppHidden(hidden) {
+    this._appHidden = !!hidden;
+    if (this._appHidden) this.stopAll();
+  },
+  isAppHidden() { return !!this._appHidden; },
 
   /* ── switchAmbience(key)
      Fades out the current ambient loops and starts a new one. */
