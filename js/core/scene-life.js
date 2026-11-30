@@ -12,19 +12,19 @@ const NO_NPC_FILL = new Set(["drive", "houseInterior", "myhouse", "starterflat",
 /* Population targets are maximum living ambient NPCs for each named map at
    High quality. They scale down automatically on weaker phones. */
 const SCENE_PROFILES = {
-  university: { target: 26, gap: 19, grid: 58, roles: ["student", "student", "student", "walker", "banker", "clerk"] },
-  village:    { target: 20, gap: 15, grid: 44, roles: ["mamas", "trader", "walker", "school_kids", "walker", "taxi"] },
-  citypark:   { target: 15, gap: 13, grid: 34, roles: ["walker", "couple", "school_kids", "trader"] },
-  boropark:   { target: 15, gap: 13, grid: 34, roles: ["walker", "couple", "school_kids", "trader"] },
-  beach:      { target: 13, gap: 14, grid: 36, roles: ["walker", "couple", "trader", "school_kids", "taxi"] },
-  forest:     { target: 10, gap: 16, grid: 40, roles: ["walker", "walker", "couple", "school_kids"] },
-  market:     { target: 16, gap: 12, grid: 30, roles: ["mamas", "trader", "walker", "taxi", "school_kids"] },
-  airport:    { target: 12, gap: 15, grid: 38, roles: ["walker", "banker", "taxi", "student", "school_kids"] },
+  university: { target: 20, gap: 19, grid: 58, roles: ["student", "student", "student", "walker", "banker", "clerk"] },
+  village:    { target: 15, gap: 15, grid: 44, roles: ["mamas", "trader", "walker", "school_kids", "walker", "taxi"] },
+  citypark:   { target: 11, gap: 13, grid: 34, roles: ["walker", "couple", "school_kids", "trader"] },
+  boropark:   { target: 11, gap: 13, grid: 34, roles: ["walker", "couple", "school_kids", "trader"] },
+  beach:      { target: 10, gap: 14, grid: 36, roles: ["walker", "couple", "trader", "school_kids", "taxi"] },
+  forest:     { target: 8, gap: 16, grid: 40, roles: ["walker", "walker", "couple", "school_kids"] },
+  market:     { target: 12, gap: 12, grid: 30, roles: ["mamas", "trader", "walker", "taxi", "school_kids"] },
+  airport:    { target: 9, gap: 15, grid: 38, roles: ["walker", "banker", "taxi", "student", "school_kids"] },
 };
 
-const LOCAL_MIN = 6;
-const LOCAL_TARGET = 9;
-const LOCAL_CAP = 14;
+const LOCAL_MIN = 5;
+const LOCAL_TARGET = 7;
+const LOCAL_CAP = 11;
 let _scene = null, _st = null;
 
 function sceneKey(sc) {
@@ -88,10 +88,10 @@ function validSpot(ctl, x, z, pad) {
   return groundInfo(ctl, x, z);
 }
 function qualityScale() {
-  if (Quality.isPotato) return 0.38;
-  if (Quality.isLow) return 0.58;
-  if (Quality.isHigh) return 1;
-  return 0.78;
+  if (Quality.isPotato) return 0.32;
+  if (Quality.isLow) return 0.50;
+  if (Quality.isHigh) return 0.88;
+  return 0.65;
 }
 function getProfile(key, ctl) {
   if (SCENE_PROFILES[key]) return SCENE_PROFILES[key];
@@ -100,7 +100,7 @@ function getProfile(key, ctl) {
   const area = Math.max(0, b.maxX - b.minX) * Math.max(0, b.maxZ - b.minZ);
   /* Large public destinations without a hand-authored profile also get a
      dispersed crowd, while small building interiors stay locally populated. */
-  if (area >= 52000) return { target: 14, gap: 15, grid: 42, roles: ["walker", "walker", "trader", "student", "couple", "school_kids"] };
+  if (area >= 52000) return { target: 11, gap: 16, grid: 44, roles: ["walker", "walker", "trader", "student", "couple", "school_kids"] };
   return null;
 }
 function roleMixFor(key) {
