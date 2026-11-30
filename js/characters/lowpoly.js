@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { sanitizeAdult } from "../core/adult-gate.js";
-import { Wardrobe } from "../core/wardrobe.js";
+import { Wardrobe, HEAD_SHAPES } from "../core/wardrobe.js";
 import { HIP_HEIGHT, measures, revolve, bone, mk, sphere, box, lerp } from "./lp-parts.js";
 import { buildPelvis, buildLeg } from "./lp-bottoms.js";
 import { buildTop, buildSleeves } from "./lp-tops.js";
@@ -108,6 +108,11 @@ function disposeTree(node) {
 
 function buildInto(root, rig, config, mats) {
   buildBase(root, rig, config, mats);
+  /* head shape: width / height / depth multipliers on the head group */
+  try {
+    const hs = HEAD_SHAPES[(config && config.headShape) || "round"];
+    if (hs && rig.head) rig.head.scale.set(rig.head.scale.x * hs[0], rig.head.scale.y * hs[1], rig.head.scale.z * hs[2]);
+  } catch (e) {}
   /* each purchasable body style adds its own proportions + signature parts (both looks) */
   try { applyBodyStyle(rig, config, mats); } catch (e) { console.warn("[bodystyle]", e); }
   /* equipped body tattoos (purchased designs) */

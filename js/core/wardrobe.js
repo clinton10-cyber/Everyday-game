@@ -166,24 +166,39 @@ export const COSTUME_INFO = {
                          bottomStyle: "jeans", bottomColor: "#cbd5e1", bottomPattern: "solid",
                          shoeStyle: "loafers", shoeColor: "#f0f0f0" } },
   /* ── Original hero costumes (paid; bought once in the wardrobe) ── */
-  hero_sentinel:  { icon: "🛰️", label: "Skyline Sentinel", price: 14000, P: "#1d3a6e", S: "#c9d2dc",
+  hero_sentinel:  { body: { build: 0.35, height: 1.04 }, icon: "🛰️", label: "Skyline Sentinel", price: 14000, P: "#1d3a6e", S: "#c9d2dc",
                outfit: { topStyle: "longsleeve", topColor: "P", topPattern: "solid", bottomStyle: "leggings", bottomColor: "P", bottomPattern: "solid", shoeStyle: "boots", shoeColor: "S" } },
-  hero_storm:     { icon: "⛈️", label: "Stormcaller", price: 16000, P: "#37506b", S: "#46c6ff",
+  hero_storm:     { body: { build: 0.5, height: 1.08 }, icon: "⛈️", label: "Stormcaller", price: 16000, P: "#37506b", S: "#46c6ff",
                outfit: { topStyle: "longsleeve", topColor: "P", topPattern: "solid", bottomStyle: "leggings", bottomColor: "#1f2b3a", bottomPattern: "solid", shoeStyle: "boots", shoeColor: "#1f2b3a" } },
-  hero_regent:    { icon: "🜲", label: "Obsidian Regent", price: 22000, P: "#221a30", S: "#d5d8e4",
+  hero_regent:    { body: { build: 0.3, height: 1.1 }, icon: "🜲", label: "Obsidian Regent", price: 22000, P: "#221a30", S: "#d5d8e4",
                outfit: { topStyle: "longsleeve", topColor: "P", topPattern: "solid", bottomStyle: "leggings", bottomColor: "P", bottomPattern: "solid", shoeStyle: "boots", shoeColor: "#6a2a9a" } },
-  hero_titan:     { icon: "🏋️", label: "Ironclad Titan", price: 20000, P: "#d98a2f", S: "#434a56",
+  hero_titan:     { body: { build: 0.95, height: 1.12 }, icon: "🏋️", label: "Ironclad Titan", price: 20000, P: "#d98a2f", S: "#434a56",
                outfit: { topStyle: "tank", topColor: "S", topPattern: "solid", bottomStyle: "cargo", bottomColor: "S", bottomPattern: "solid", shoeStyle: "boots", shoeColor: "#1c1f25" } },
-  hero_shadow:    { icon: "🌑", label: "Shadow Talon", price: 18000, P: "#2a2d3b", S: "#f1f1f6",
+  hero_shadow:    { body: { build: -0.3, height: 1.0 }, icon: "🌑", label: "Shadow Talon", price: 18000, P: "#2a2d3b", S: "#f1f1f6",
                outfit: { topStyle: "longsleeve", topColor: "P", topPattern: "solid", bottomStyle: "tracksuit", bottomColor: "P", bottomPattern: "solid", shoeStyle: "boots", shoeColor: "P" } },
-  hero_ace:       { icon: "🛩️", label: "Wing Ace", price: 17000, P: "#f0a81e", S: "#343a46",
+  hero_ace:       { body: { build: 0.2, height: 1.02 }, icon: "🛩️", label: "Wing Ace", price: 17000, P: "#f0a81e", S: "#343a46",
                outfit: { topStyle: "bomber", topColor: "P", topPattern: "solid", topAccent: "S", bottomStyle: "cargo", bottomColor: "S", bottomPattern: "solid", shoeStyle: "boots", shoeColor: "#15171c" } },
-  hero_ranger:    { icon: "🦊", label: "Rooftop Ranger", price: 13000, P: "#17a58b", S: "#ffd23f",
+  hero_ranger:    { body: { build: -0.15, height: 0.98 }, icon: "🦊", label: "Rooftop Ranger", price: 13000, P: "#17a58b", S: "#ffd23f",
                outfit: { topStyle: "hoodie", topColor: "P", topPattern: "solid", topAccent: "S", bottomStyle: "tracksuit", bottomColor: "#15262a", bottomPattern: "solid", bottomAccent: 1, shoeStyle: "hightops", shoeColor: "S" } },
-  hero_jester:    { icon: "🎭", label: "Mirage Jester", price: 15000, P: "#6d28d9", S: "#e8b923",
+  hero_jester:    { body: { build: -0.45, height: 1.03 }, icon: "🎭", label: "Mirage Jester", price: 15000, P: "#6d28d9", S: "#e8b923",
                outfit: { topStyle: "longsleeve", topColor: "P", topPattern: "stripes-v", topAccent: "S", bottomStyle: "leggings", bottomColor: "#1c1230", bottomPattern: "solid", shoeStyle: "boots", shoeColor: "S" } },
 };
 export const COSTUME_STYLES = Object.keys(COSTUME_INFO);
+
+/* Head shapes: x (width), y (height), z (depth) multipliers applied to the head group (hair, hats and face scale with it). */
+export const HEAD_SHAPES = {
+  round:  [1.00, 1.00, 1.00],
+  oval:   [0.93, 1.10, 0.97],
+  long:   [0.88, 1.20, 0.95],
+  wide:   [1.12, 0.97, 1.04],
+  narrow: [0.85, 1.04, 0.95],
+  square: [1.08, 0.94, 1.05],
+  tall:   [0.97, 1.15, 1.00],
+  broad:  [1.16, 1.00, 1.00],
+  big:    [1.12, 1.12, 1.12],
+  small:  [0.90, 0.90, 0.90],
+};
+export const HEAD_SHAPE_KEYS = Object.keys(HEAD_SHAPES);
 
 /* Subsets random pedestrians pick from (kept sensible / era-appropriate). */
 export const NPC_HAIR_STYLES   = ["short","buzz","curly","long","ponytail","bald","afro","braids","hightop","bun","bob","knots"];
@@ -211,6 +226,7 @@ const DEFAULT = {
   bodyStyle: "faceted",
   bodyHeight: 1,
   gender: "neutral",
+  headShape: "round",
   build: 0,
   skinTone: 3,
   eyeColor: 0,
@@ -445,6 +461,7 @@ export const Wardrobe = {
     for (const [k, v] of Object.entries(info.outfit || {})) out[k] = v === "P" ? P : v === "S" ? S : v;
     out._costume = { name: config.costume, P, S };
     if (info.skin) out._skin = info.skin;
+    if (info.body) { out.build = info.body.build; out.bodyHeight = info.body.height; }   /* hero costumes come with their own body shape */
     return out;
   },
 
@@ -501,6 +518,7 @@ export const WARDROBE_TABS = [
     { label: "Look",        kind: "pills",  key: "look", options: ["classic", "faceted"] },
     { label: "Gender",      kind: "pills",  key: "gender", options: GENDERS },
     { label: "Skin tone",   kind: "color",  key: "skinTone", palette: SKIN_TONES },
+    { label: "Head shape",  kind: "pills",  key: "headShape", options: HEAD_SHAPE_KEYS },
     { label: "Build",       kind: "slider", key: "build", min: -1, max: 1, step: 0.05, lo: "Slim", hi: "Full" },
     { label: "Body shape",  kind: "pills",  key: "bodyShape", options: ["default", ...FEMALE_SHAPE_KEYS],
       when: c => c.gender === "feminine" && adultOK() },
