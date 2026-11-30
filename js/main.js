@@ -386,6 +386,27 @@ safe("drive-ui wiring", function(){
 AudioSystem.init();
 window.__ph3d_audio = AudioSystem;
 
+/* Stop all game audio when the tab/app is backgrounded (browser or installed PWA). */
+(function bindAppAudioPause() {
+  const apply = () => {
+    const hidden = document.hidden || document.visibilityState === "hidden";
+    try { if (window.__ph3d_sfx && window.__ph3d_sfx.setAppHidden) window.__ph3d_sfx.setAppHidden(hidden); } catch (e) {}
+    try { if (window.__ph3d_audio && window.__ph3d_audio.setAppHidden) window.__ph3d_audio.setAppHidden(hidden); } catch (e) {}
+  };
+  document.addEventListener("visibilitychange", apply);
+  window.addEventListener("pagehide", () => {
+    try { if (window.__ph3d_sfx && window.__ph3d_sfx.setAppHidden) window.__ph3d_sfx.setAppHidden(true); } catch (e) {}
+    try { if (window.__ph3d_audio && window.__ph3d_audio.setAppHidden) window.__ph3d_audio.setAppHidden(true); } catch (e) {}
+  });
+  window.addEventListener("pageshow", apply);
+  window.addEventListener("blur", () => {
+    /* mobile browsers sometimes keep the tab "visible" while switching apps; blur is a backup */
+    if (document.visibilityState === "hidden") apply();
+  });
+  apply();
+})();
+
+
 /* Browsers require a user gesture before any audio can play.
    The first tap on the title screen starts the music. Once started,
    the router's scene hook decides whether it keeps playing. */
