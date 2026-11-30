@@ -45,6 +45,7 @@ export function buildCharacter(config) {
   config = Wardrobe.effective(applyBodySelection({ ...(config || Wardrobe.config) }));
   const root = new THREE.Group();
   root.scale.y = Number(config.bodyHeight) || 1;
+  root.scale.x = root.scale.z = Number(config.bodyWidth) || 1;
   const rig = {};
   const mats = Wardrobe.makeMaterials(config);
   mats.top.side = mats.bottom.side = THREE.DoubleSide;
@@ -78,6 +79,7 @@ export function liveApplyConfig(root, rig, config) {
   if (sig && rig._sig === sig) { Wardrobe.updateMaterials(rig.mats, eff); return false; }
   applyConfig(root, rig, eff);
   root.scale.y = Number(eff.bodyHeight) || 1;
+  root.scale.x = root.scale.z = Number(eff.bodyWidth) || 1;
   rig._sig = sig;
   return true;
 }
