@@ -1150,12 +1150,9 @@ export const NPCs = {
       this._crowdT = performance.now();
       try { Sfx.voice("crowd", { x, z, maxRange: 30 }); } catch (e) {}   /* a crowd reacts together (at most every 4 s) */
     }
+    /* panic/flee is not an "offense" — only fight moves add attack crime */
     if (anyScared && _fled >= 2 && !(this._scareAlertT > performance.now() - 5000)) {
       this._scareAlertT = performance.now();
-      try {
-        const Cr = window.__ph3d_crime;
-        if (Cr && Cr.addEvent) Cr.addEvent("attack", 12, "You");
-      } catch (e) {}
     }
   },
 
@@ -1241,11 +1238,32 @@ export const NPCs = {
     try { if (Pursuit.canFightBack(npc)) Pursuit.start(npc); } catch (e) { console.warn("[pursuit]", e); }
   },
 
+
+  /* Gun types vs fight/melee — only fight moves "offend" (crime attack + social crime + instant fight-back). */
+  _isFightOffenseType(type) {
+    const t = String(type || "").toLowerCase();
+    if (!t) return false;
+    if (t === "knife" || t === "melee" || t === "fist" || t === "punch" || t === "wrestle" || t === "blast") return true;
+    if (t.indexOf("wrestle") >= 0 || t.indexOf("melee") >= 0 || t.indexOf("fist") >= 0) return true;
+    /* guns / bullets never count as "offense" for provocation */
+    if (t === "pistol" || t === "rifle" || t === "smg" || t === "shotgun" || t === "lmg" || t === "sniper" || t === "gun") return false;
+    return false;
+  },
+
   _onHit(npc, dmg, type, opts) {
     if (!npc || npc.dead) return;
     if (!(opts && opts.by === "companion")) npc._hitAt = performance.now();     /* family joins fights you start */
     const tgt = npc._tgt;
-    npc.hp = tgt ? tgt.hp : npc.hp - dmg;
+    const part0 = (opts && opts.part) || "torso";
+    /* any gun headshot is always fatal (one shot) */
+    const gunTypes = { pistol:1, rifle:1, smg:1, shotgun:1, lmg:1, sniper:1, gun:1 };
+    if (part0 === "head" && gunTypes[String(type || "").toLowerCase()]) {
+      dmg = Math.max(dmg, (npc.maxHp || NPC_BASE_HP) * 2);
+      if (tgt) tgt.hp = 0;
+      npc.hp = 0;
+    } else {
+      npc.hp = tgt ? tgt.hp : npc.hp - dmg;
+    }
     npc.hitCount = (npc.hitCount || 0) + 1;
     npc.wounded = npc.hp < (npc.maxHp || NPC_BASE_HP) * 0.4;
 
@@ -1308,14 +1326,19 @@ export const NPCs = {
       }
     } catch (e) {}
 
-    if (Cr && Cr.addEvent) {
+    /* Only fight moves (melee / knife / wrestle) offend: crime meter + social reaction + instant fight-back.
+       Guns still damage, kill, and scare people away, but they do not "offend" for provocation. */
+    const fightOff = this._isFightOffenseType(type);
+    if (fightOff && Cr && Cr.addEvent) {
       try { Cr.addEvent("attack", type === "knife" ? 22 : 30, "You"); } catch (e) {}
     }
 
-    try {
-      const So = window.__ph3d_social;
-      if (So) So.onCrime(px, pz, type === "knife" ? "knife" : "gun");
-    } catch (e) {}
+    if (fightOff) {
+      try {
+        const So = window.__ph3d_social;
+        if (So) So.onCrime(px, pz, type === "knife" ? "knife" : "melee");
+      } catch (e) {}
+    }
 
     if (npc.state === "downed") { this._scareNearby(px, pz, shooterX, shooterZ, 10); return; }
 
@@ -1330,8 +1353,8 @@ export const NPCs = {
     const nearDeath   = npc.hp < 12;
     const isPolice    = npc.role === "police";
 
-    /* provoked civilians don't hesitate: they fight back immediately */
-    if (!isPolice && !isSniper && !headSurvivor) {
+    /* provoked civilians fight back immediately only when offended by a fight move */
+    if (fightOff && !isPolice && !isSniper && !headSurvivor) {
       let fought = false;
       try { if (Pursuit.canFightBack(npc)) fought = Pursuit.start(npc, { instant: true }); } catch (e) { console.warn("[pursuit]", e); }
       if (fought) { this._scareNearby(px, pz, shooterX, shooterZ, 10); return; }
