@@ -8,7 +8,9 @@ import * as THREE from "three";
 import { buildCharacter } from "../js/characters/lowpoly.js";
 import { Wardrobe, COSTUME_INFO } from "../js/core/wardrobe.js";
 const q = new URLSearchParams(location.search);
-const list = (q.get("c") || Object.keys(COSTUME_INFO).filter(k => k.startsWith("hero_")).join(",")).split(",");
+const heads = q.get("heads");   /* ?heads=1 -> render every head shape (close-up) instead of costumes */
+import { HEAD_SHAPE_KEYS } from "../js/core/wardrobe.js";
+const list = heads ? HEAD_SHAPE_KEYS : (q.get("c") || Object.keys(COSTUME_INFO).filter(k => k.startsWith("hero_")).join(",")).split(",");
 const CW = 240, CH = 320, cols = 4, rows = Math.ceil(list.length * 2 / cols);
 const cv = document.getElementById("c"); cv.width = CW * cols; cv.height = CH * rows;
 const R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
@@ -16,9 +18,9 @@ R.setPixelRatio(1); R.setSize(cv.width, cv.height, false); R.setScissorTest(true
 list.forEach((name, i) => [0, 1].forEach(v => {
   const scene = new THREE.Scene(); scene.add(new THREE.HemisphereLight(0xffffff, 0x667788, 1.7));
   const dl = new THREE.DirectionalLight(0xffffff, 1.3); dl.position.set(2, 4, 3); scene.add(dl);
-  const cfg = Wardrobe.effective(Object.assign({}, Wardrobe.config, { costume: name }));
+  const cfg = Wardrobe.effective(Object.assign({}, Wardrobe.config, heads ? { costume: null, headShape: name, hairStyle: "short" } : { costume: name }));
   const b = buildCharacter(cfg); scene.add(b.root); b.root.rotation.y = v ? Math.PI : 0; b.root.updateMatrixWorld(true);
-  const cam = new THREE.PerspectiveCamera(32, CW / CH, 0.1, 50); cam.position.set(0.4, 1.15, 3.3); cam.lookAt(0, 0.95, 0);
+  const cam = new THREE.PerspectiveCamera(32, CW / CH, 0.1, 50); if (heads) { cam.position.set(0.25, 1.62, 1.5); cam.lookAt(0, 1.55, 0); } else { cam.position.set(0.4, 1.15, 3.3); cam.lookAt(0, 0.95, 0); }
   const k = i * 2 + v, x = (k % cols) * CW, y = (rows - 1 - Math.floor(k / cols)) * CH;
   R.setViewport(x, y, CW, CH); R.setScissor(x, y, CW, CH); R.render(scene, cam);
 }));
