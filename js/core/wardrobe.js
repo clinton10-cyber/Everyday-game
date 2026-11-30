@@ -165,6 +165,46 @@ export const COSTUME_INFO = {
                outfit: { topStyle: "suit", topColor: "P", topPattern: "solid", tie: "none",
                          bottomStyle: "jeans", bottomColor: "#cbd5e1", bottomPattern: "solid",
                          shoeStyle: "loafers", shoeColor: "#f0f0f0" } },
+  /* ── ORIGINAL HERO SUITS ─────────────────────────────────────────────
+     Inspired by classic superhero archetypes but original designs, names and colours
+     (no trademarked characters, logos or trade dress). */
+  skyswing:    { icon: "🕸️", P: "#1f2937", S: "#14b8a6",
+                 outfit: { topStyle: "longsleeve", topColor: "P", topPattern: "stripes-v", topAccent: "#0f766e",
+                           bottomStyle: "leggings", bottomColor: "P", bottomPattern: "solid",
+                           shoeStyle: "boots", shoeColor: "S" } },
+  stormcaller: { icon: "⚡", P: "#aeb7c2", S: "#1d4ed8",
+                 outfit: { topStyle: "longsleeve", topColor: "P", topPattern: "solid",
+                           bottomStyle: "leggings", bottomColor: "#3b4452", bottomPattern: "solid",
+                           shoeStyle: "boots", shoeColor: "#6b7280" } },
+  despot:      { icon: "🦹", P: "#14532d", S: "#9ca3af",
+                 outfit: { topStyle: "longsleeve", topColor: "#1f2a22", topPattern: "solid",
+                           bottomStyle: "leggings", bottomColor: "#1f2a22", bottomPattern: "solid",
+                           shoeStyle: "boots", shoeColor: "S" } },
+  trickster:   { icon: "🎭", P: "#047857", S: "#d4af37",
+                 outfit: { topStyle: "longsleeve", topColor: "P", topPattern: "solid",
+                           bottomStyle: "leggings", bottomColor: "#0b2e22", bottomPattern: "solid",
+                           shoeStyle: "boots", shoeColor: "S" } },
+  chromefist:  { icon: "🦾", P: "#111827", S: "#cfd6de",
+                 outfit: { topStyle: "longsleeve", topColor: "P", topPattern: "solid",
+                           bottomStyle: "cargo", bottomColor: "P", bottomPattern: "solid",
+                           shoeStyle: "boots", shoeColor: "#050608" } },
+  sentinel:    { icon: "🛡️", P: "#1e3a8a", S: "#f1f5f9",
+                 outfit: { topStyle: "longsleeve", topColor: "P", topPattern: "solid",
+                           bottomStyle: "leggings", bottomColor: "P", bottomPattern: "solid",
+                           shoeStyle: "boots", shoeColor: "S" } },
+  aerowing:    { icon: "🪽", P: "#c2410c", S: "#4b5563",
+                 outfit: { topStyle: "bomber", topColor: "#3f4651", topPattern: "solid", topAccent: "P",
+                           bottomStyle: "cargo", bottomColor: "#2b3038", bottomPattern: "solid",
+                           shoeStyle: "boots", shoeColor: "P" } },
+  titan:       { icon: "💪", P: "#57534e", S: "#b45309",
+                 outfit: { topStyle: "tank", topColor: "#4d9a3a", topPattern: "solid",
+                           bottomStyle: "shorts", bottomColor: "P", bottomPattern: "solid",
+                           shoeStyle: "barefoot" },
+                 skin: "#4d9a3a", bulk: 1.34, tall: 1.12 },
+  shadowclaw:  { icon: "🐾", P: "#0b0f14", S: "#22d3ee",
+                 outfit: { topStyle: "longsleeve", topColor: "P", topPattern: "solid",
+                           bottomStyle: "leggings", bottomColor: "P", bottomPattern: "solid",
+                           shoeStyle: "boots", shoeColor: "P" } },
 };
 export const COSTUME_STYLES = Object.keys(COSTUME_INFO);
 
@@ -428,6 +468,8 @@ export const Wardrobe = {
     for (const [k, v] of Object.entries(info.outfit || {})) out[k] = v === "P" ? P : v === "S" ? S : v;
     out._costume = { name: config.costume, P, S };
     if (info.skin) out._skin = info.skin;
+    if (info.bulk) out._bulk = info.bulk;          /* hero build: wider / taller body (e.g. titan) */
+    if (info.tall) out._tall = info.tall;
     return out;
   },
 
