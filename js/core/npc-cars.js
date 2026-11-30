@@ -27,6 +27,7 @@ function safeMerge(geos) {
   return mergeGeometries(list, false);
 }
 import { disposeObject3D } from "./disposer.js";
+import { Blood } from "./blood.js";
 import { CrashFX } from "./crash-fx.js";
 import { CarDent } from "./car-dent.js";
 
@@ -62,6 +63,17 @@ function outsideBox(cx, cz, yaw, hw, hl, px, pz) {
   const dx = px - cx, dz = pz - cz, s = Math.sin(yaw), c = Math.cos(yaw);
   const lx = Math.abs(dx * c - dz * s) - hw, lz = Math.abs(dx * s + dz * c) - hl;
   return Math.hypot(Math.max(lx, 0), Math.max(lz, 0));
+}
+/* two car rectangles overlapping (separating-axis test) */
+function boxesOverlap(ax, az, ay, ahw, ahl, bx, bz, by, bhw, bhl) {
+  const axes = [[Math.cos(ay), -Math.sin(ay)], [Math.sin(ay), Math.cos(ay)], [Math.cos(by), -Math.sin(by)], [Math.sin(by), Math.cos(by)]];
+  const dx = bx - ax, dz = bz - az;
+  for (const [ux, uz] of axes) {
+    const ra = ahw * Math.abs(ux * Math.cos(ay) - uz * Math.sin(ay)) + ahl * Math.abs(ux * Math.sin(ay) + uz * Math.cos(ay));
+    const rb = bhw * Math.abs(ux * Math.cos(by) - uz * Math.sin(by)) + bhl * Math.abs(ux * Math.sin(by) + uz * Math.cos(by));
+    if (Math.abs(dx * ux + dz * uz) > ra + rb) return false;
+  }
+  return true;
 }
 
 /* ── road graph ────────────────────────────────────────────────────
@@ -461,9 +473,41 @@ export const NPC_Cars = {
       car.mesh.rotation.y += dy * Math.min(1, dt * 7);
 
       car.mesh.position.y = Math.sin(car.bob * 8) * 0.015 + 0.02;
-      /* NPC cars do not hit the player and do not crash into other cars.
-         They still run over NPC pedestrians (below). */
       if (car.speed > 3) this._runOverPeds(car);
+
+      /* You can ram an NPC car. NPC cars never crash into each other,
+         and a car that runs into you while you are slow does not count. */
+      if (player && player.mode === "drive" && car.hitCd <= 0 && !car.dead) {
+        const pSpeed = player.speed || 0;
+        const pvx = Math.sin(player.heading || 0) * pSpeed;
+        const pvz = Math.cos(player.heading || 0) * pSpeed;
+        const toX = car.mesh.position.x - player.x;
+        const toZ = car.mesh.position.z - player.z;
+        const toL = Math.hypot(toX, toZ) || 1;
+        const playerInto = (pvx * toX + pvz * toZ) / toL;
+        const rel = Math.hypot(car.vx - pvx, car.vz - pvz);
+        const cyaw = car.mesh.rotation.y;
+        if (Math.abs(pSpeed) > 6 && playerInto > 2.5 && rel > 6 &&
+            boxesOverlap(car.mesh.position.x, car.mesh.position.z, cyaw, car.halfW, car.halfL,
+                         player.x, player.z, player.heading || 0, (player.halfW || 1.0), (player.halfL || 2.4))) {
+          _hitPlayerCar(car.vx, car.vz, car.mass, rel);
+          const cx = (player.x + car.mesh.position.x) * 0.5, cz = (player.z + car.mesh.position.z) * 0.5;
+          try { Blood.spray(_scene, cx, 0.8, cz, { count: 10, spread: 3, color: 0xffcc5e, gravity: -18 }); } catch (e) {}
+          try {
+            const power = _clamp(rel / 26, 0.25, 1.25);
+            CrashFX.impact(cx, 0.9, cz, { power, color: car.colorHex, dir: { x: pvx, z: pvz } });
+            this.hurt(car, rel * 2.6, {
+              power,
+              dir: { x: car.mesh.position.x - player.x, z: car.mesh.position.z - player.z },
+            });
+          } catch (e) { console.warn("[npc-cars] player ram", e); }
+          try {
+            const Cr = window.__ph3d_crime;
+            if (Cr && Cr.addEvent && Math.abs(pSpeed) > 9 && rel > 12) Cr.addEvent("attack", 15, "You");
+          } catch (e) {}
+          car.hitCd = 2.0;
+        }
+      }
 
       /* ── recycle far cars so roads never go empty ─────────── */
       if (player && !car._recycleCd) {
@@ -481,9 +525,7 @@ export const NPC_Cars = {
         }
       }
     }
-    /* NPC cars pass through each other and through the player.
-       No car-to-car bounce, no wrecks, no accidents.
-       Pedestrians are the only thing an NPC car can hit. */
+    /* NPC cars pass through each other. Only the player can crash into one. */
   },
 
   /* ── Damage, wrecks and explosions ─────────────────────────────── */

@@ -1906,7 +1906,7 @@ const POLICE_MODEL_CORRECTION = -Math.PI / 2;
       roads: city.roads,
       getPlayerState: () => window.__ph3d_drive.getPlayerState(),
       hitPlayer:      (ix, iz, up, spins) => window.__ph3d_drive.hitPlayer(ix, iz, up, spins),
-      hitPlayerCar:   (ix, iz, mass)      => window.__ph3d_drive.hitPlayerCar(ix, iz, mass),
+      hitPlayerCar:   (ix, iz, mass, rel) => window.__ph3d_drive.hitPlayerCar(ix, iz, mass, rel),
       toast:          (m) => { try { window.__ph3d_phone && window.__ph3d_phone._toast(m); } catch (e) {} },
     });
     console.log("[drive] AI cars:", NPC_Cars.list.length);
