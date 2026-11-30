@@ -189,13 +189,15 @@ export function buildCostume(cfg, M, head, spine, hips, B) {
       m(BX(0.34, 0.05, 0.2), s, 0, -0.04, 0, spine);
       flow(0.3, 0.7, 1.2, mat("#5b21b6"), 0.42, 0.05); trim(0.7, 1.2, s, 0.42); break;
     }
-    case "hero_titan": {      /* heavy armour: huge pauldrons, brow plate, glowing core, belt, back vents */
-      for (const x of [-1, 1]) { const sp = m(SP(0.14, 12, 9), p, x * (B ? B.shoulderX : 0.185), 0.40, 0, spine); sp.scale.set(1.2, 0.8, 1.15); m(CY(0.08, 0.09, 0.12, 8), p, x * (B ? B.shoulderX + 0.02 : 0.2), 0.0, 0, spine); m(BX(0.1, 0.02, 0.1), glow("#ffb347"), x * (B ? B.shoulderX : 0.185), 0.45, 0.02, spine); }
-      m(BX(0.36, 0.32, 0.06), p, 0, 0.22, front, spine); m(SP(0.045, 10, 8), glow("#ffb347"), 0, 0.24, front + 0.04, spine);
-      m(BX(0.1, 0.02, 0.01), s, 0, 0.12, front + 0.035, spine);
-      m(BX(0.4, 0.08, 0.22), s, 0, -0.03, 0, spine); m(BX(0.1, 0.07, 0.02), p, 0, -0.03, front - 0.005, spine);
-      m(BX(0.17, 0.035, 0.05), p, 0, 0.115, 0.11);
-      for (const x of [-0.07, 0.07]) m(BX(0.07, 0.2, 0.03), s, x, 0.2, -back - 0.02, spine);
+    case "hero_titan": {      /* whole-body giant: bare muscle (pecs, shoulders, traps) and shorts, no armour */
+      const sk = mat(P);
+      for (const x of [-1, 1]) {
+        m(SP(0.11, 12, 9), sk, x * (B ? B.shoulderX : 0.185), 0.395, 0, spine).scale.set(1.1, 0.9, 1.05);        /* deltoid */
+        m(SP(0.085, 10, 8), sk, x * 0.085, 0.27, front - 0.045, spine).scale.set(1.1, 0.8, 0.7);                    /* pec */
+        m(SP(0.07, 8, 6), sk, x * 0.075, 0.455, -0.01, spine).scale.set(1.2, 0.8, 1);                               /* trapezius */
+      }
+      for (let i = 0; i < 3; i++) for (const x of [-1, 1]) m(SP(0.04, 8, 6), sk, x * 0.04, 0.17 - i * 0.07, front - 0.03, spine).scale.set(1.05, 0.85, 0.5);   /* abs */
+      m(BX(0.38, 0.045, 0.21), mat("#161a2b"), 0, -0.05, 0, spine);   /* waistband */
       break;
     }
     case "hero_shadow": {     /* open hood, white half-mask over nose and mouth with red slit eyes, scarf, cross straps, tattered cape */
