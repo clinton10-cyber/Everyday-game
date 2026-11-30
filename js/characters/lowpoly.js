@@ -6,7 +6,7 @@ import { buildPelvis, buildLeg } from "./lp-bottoms.js";
 import { buildTop, buildSleeves } from "./lp-tops.js";
 import { buildHair, buildBeard } from "./lp-hair.js";
 import { buildHat, buildGlasses, buildAccessories } from "./lp-extras.js";
-import { buildCostume, COSTUMES } from "./lp-costumes.js";
+import { buildCostume, buildCostumeArms, COSTUMES } from "./lp-costumes.js";
 import { buildFacetedInto } from "./faceted.js";
 import { applyBodyStyle } from "./lp-bodystyle.js";
 import { applyBodySelection, getEquippedTattoos } from "../core/style-ability-shop.js";
@@ -41,10 +41,17 @@ export function makeBlob() {
 
 
 /* ── Main builder ─────────────────────────────────────── */
+/* height from the body type + the hero suit's own build (titan = wide and tall) */
+function applyBodyScale(root, config) {
+  const h = (Number(config.bodyHeight) || 1) * (Number(config._tall) || 1);
+  const w = Number(config._bulk) || 1;
+  root.scale.set(w, h, w);
+}
+
 export function buildCharacter(config) {
   config = Wardrobe.effective(applyBodySelection({ ...(config || Wardrobe.config) }));
   const root = new THREE.Group();
-  root.scale.y = Number(config.bodyHeight) || 1;
+  applyBodyScale(root, config);
   const rig = {};
   const mats = Wardrobe.makeMaterials(config);
   mats.top.side = mats.bottom.side = THREE.DoubleSide;
@@ -77,7 +84,7 @@ export function liveApplyConfig(root, rig, config) {
   let sig = null; try { sig = Wardrobe.structSig(config || Wardrobe.config); } catch (e) {}
   if (sig && rig._sig === sig) { Wardrobe.updateMaterials(rig.mats, eff); return false; }
   applyConfig(root, rig, eff);
-  root.scale.y = Number(eff.bodyHeight) || 1;
+  applyBodyScale(root, eff);
   rig._sig = sig;
   return true;
 }
@@ -99,6 +106,7 @@ function buildFacetedExtras(rig, config, M) {
     buildHat(config.hat, M, adapter, config);
     buildAccessories(config, M, { head: adapter, neck: rig.neck, spine: rig.spine, hips: rig.hips, B });
     buildCostume(config, M, adapter, rig.spine, rig.hips, B);
+    buildCostumeArms(config, M, rig, B);
   } catch (e) { console.warn("[faceted extras]", e); }
 }
 
@@ -252,6 +260,7 @@ function buildBase(root, rig, config, mats) {
   rig.measures = B;
   /* wrist accessories need the arm groups */
   buildAccessories(config, M, { head, neck, spine, hips, B, rig }, "arms");
+  try { buildCostumeArms(config, M, rig, B); } catch (e) { console.warn("[costume arms]", e); }
 }
 
 /* ── Grip controller ────────────────────────────────────── */
