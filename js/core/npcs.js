@@ -531,18 +531,20 @@ function _nearestOnPath(path, x, z) {
   for (let k = 0; k <= 36; k++) { const u = k / 36, q = pointAtU(path, u), d = Math.hypot(q.x - x, q.z - z); if (d < bd) { bd = d; bu = u; } }
   return { u: bu, d: bd };
 }
-/* is a moving car (AI traffic or the player's) about to sweep through this spot within ~1.8 s? */
+/* the most imminent moving car (AI traffic or the player's) about to sweep through this spot, or null */
 function _carThreat(x, z, pl) {
+  let best = null, bd = 1e9;
   const test = (cx, cz, vx, vz) => {
-    const sp2 = vx * vx + vz * vz; if (sp2 < 2.25) return false;            /* crawling / parked cars are no threat */
-    const rx = cx - x, rz = cz - z; if (rx * rx + rz * rz > 324) return false;
-    const dot = rx * vx + rz * vz; if (dot >= 0) return false;              /* driving away */
+    const sp2 = vx * vx + vz * vz; if (sp2 < 2.25) return;                  /* crawling / parked cars are no threat */
+    const rx = cx - x, rz = cz - z, r2 = rx * rx + rz * rz; if (r2 > 324) return;
+    const dot = rx * vx + rz * vz; if (dot >= 0) return;                    /* driving away */
     const t = Math.min(2.4, -dot / sp2), mx = rx + vx * t, mz = rz + vz * t;
-    return mx * mx + mz * mz < 16;
+    if (mx * mx + mz * mz < 16 && r2 < bd) { bd = r2; best = { cx, cz, vx, vz }; }
   };
   const cars = (window.__ph3d_npc_cars && window.__ph3d_npc_cars.list) || [];
-  for (const c of cars) { if (c.dead || !c.mesh) continue; if (test(c.mesh.position.x, c.mesh.position.z, c.vx || 0, c.vz || 0)) return true; }
-  return !!(pl && test(pl.x, pl.z, pl.vx, pl.vz));
+  for (const c of cars) { if (c.dead || !c.mesh) continue; test(c.mesh.position.x, c.mesh.position.z, c.vx || 0, c.vz || 0); }
+  if (pl) test(pl.x, pl.z, pl.vx, pl.vz);
+  return best;
 }
 
 export const NPCs = {
@@ -1793,6 +1795,23 @@ export const NPCs = {
       const dP = Math.sqrt(dxP * dxP + dzP * dzP);
       const isClose = dP < npc.maxDist;
 
+      /* DODGE: a moving car is about to run through where this person stands. Sprint sideways out of its lane
+         (not straight away from it, which would keep them on the road). */
+      if (npc._dodgeCd > 0) npc._dodgeCd -= dt;
+      if (!npc.dead && dP < 150 && !(npc._dodgeCd > 0) && !npc._fly &&
+          (npc.state === "idle" || npc.state === "walk" || npc.state === "returnHome" || npc.state === "investigate" || npc.state === "cheer")) {
+        const thr = _carThreat(npc.ctl.pos.x, npc.ctl.pos.z, plVel);
+        if (thr) {
+          const vl = Math.hypot(thr.vx, thr.vz) || 1, nx = -thr.vz / vl, nz = thr.vx / vl;
+          const rx = npc.ctl.pos.x - thr.cx, rz = npc.ctl.pos.z - thr.cz, rl = Math.hypot(rx, rz) || 1;
+          const sd = (rx * nx + rz * nz) >= 0 ? 1 : -1;
+          let dx = nx * sd * 0.88 + (rx / rl) * 0.12, dz = nz * sd * 0.88 + (rz / rl) * 0.12;
+          const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
+          npc.threatX = npc.ctl.pos.x - dx * 10; npc.threatZ = npc.ctl.pos.z - dz * 10;   /* flee code runs AWAY from this point */
+          npc.state = "flee"; npc.stateT = 1.5; npc._dodgeCd = 2.5; npc._rt = null; npc._dodged = (npc._dodged || 0) + 1;
+        }
+      }
+
       /* Street-life voices (recorded clips, no bubble): hawkers call out, kids laugh,
          groups chatter - only when you're near, and only now and then. */
       {
@@ -1947,9 +1966,8 @@ export const NPCs = {
             npc.state = "returnHome";
             npc.stateT = 30;
           } else {
-            npc.pathU = nearestU(npc.path, npc.ctl.pos.x, npc.ctl.pos.z);
-            const p = pointAtU(npc.path, npc.pathU);
-            npc.ctl.pos.x = p.x; npc.ctl.pos.z = p.z;
+            npc.pathU = nearestU(npc.path, npc.ctl.pos.x, npc.ctl.pos.z);     /* no snap: the walk branch glides them back */
+            npc.threatX = null; npc.threatZ = null;
             npc.state = "idle"; npc.stateT = rBetween(1, 2.5);
           }
         }
