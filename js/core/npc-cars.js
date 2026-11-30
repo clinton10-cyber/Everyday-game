@@ -26,7 +26,6 @@ function safeMerge(geos) {
   list.forEach(g => { if (!g.attributes.uv) g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); if (!g.attributes.normal) g.computeVertexNormals(); });
   return mergeGeometries(list, false);
 }
-import { Blood } from "./blood.js";
 import { disposeObject3D } from "./disposer.js";
 import { CrashFX } from "./crash-fx.js";
 import { CarDent } from "./car-dent.js";
@@ -63,17 +62,6 @@ function outsideBox(cx, cz, yaw, hw, hl, px, pz) {
   const dx = px - cx, dz = pz - cz, s = Math.sin(yaw), c = Math.cos(yaw);
   const lx = Math.abs(dx * c - dz * s) - hw, lz = Math.abs(dx * s + dz * c) - hl;
   return Math.hypot(Math.max(lx, 0), Math.max(lz, 0));
-}
-/* two car rectangles overlapping (separating-axis test) */
-function boxesOverlap(ax, az, ay, ahw, ahl, bx, bz, by, bhw, bhl) {
-  const axes = [[Math.cos(ay), -Math.sin(ay)], [Math.sin(ay), Math.cos(ay)], [Math.cos(by), -Math.sin(by)], [Math.sin(by), Math.cos(by)]];
-  const dx = bx - ax, dz = bz - az;
-  for (const [ux, uz] of axes) {
-    const ra = ahw * Math.abs(ux * Math.cos(ay) - uz * Math.sin(ay)) + ahl * Math.abs(ux * Math.sin(ay) + uz * Math.cos(ay));
-    const rb = bhw * Math.abs(ux * Math.cos(by) - uz * Math.sin(by)) + bhl * Math.abs(ux * Math.sin(by) + uz * Math.cos(by));
-    if (Math.abs(dx * ux + dz * uz) > ra + rb) return false;
-  }
-  return true;
 }
 
 /* ── road graph ────────────────────────────────────────────────────
@@ -421,15 +409,6 @@ export const NPC_Cars = {
         target = Math.min(target, Math.max(0, o.speed * 0.9 + gap * 0.8));
       }
 
-      /* stop for the player's car / walker directly ahead on the road */
-      if (player) {
-        const dx = player.x - car.mesh.position.x, dz = player.z - car.mesh.position.z;
-        const ahead = dx * fx + dz * fz;
-        if (ahead > 0 && ahead < 14 && Math.abs(dx * fz - dz * fx) < 2.4) {
-          target = Math.min(target, Math.max(0, (ahead - 5) * 0.9));
-        }
-      }
-
       const accel = target > car.speed ? 5 : 12;
       car.speed += Math.sign(target - car.speed) * Math.min(Math.abs(target - car.speed), accel * dt);
 
@@ -482,6 +461,8 @@ export const NPC_Cars = {
       car.mesh.rotation.y += dy * Math.min(1, dt * 7);
 
       car.mesh.position.y = Math.sin(car.bob * 8) * 0.015 + 0.02;
+      /* NPC cars do not hit the player and do not crash into other cars.
+         They still run over NPC pedestrians (below). */
       if (car.speed > 3) this._runOverPeds(car);
 
       /* ── recycle far cars so roads never go empty ─────────── */
@@ -499,115 +480,10 @@ export const NPC_Cars = {
           setTimeout(() => { car._recycleCd = false; }, 1000);
         }
       }
-
-      /* ── hit the player ───────────────────────────────────── */
-      if (!player || car.hitCd > 0) continue;
-
-      const dx = player.x - car.mesh.position.x;
-      const dz = player.z - car.mesh.position.z;
-      const d = Math.hypot(dx, dz) || 0.001;
-      const speed = Math.hypot(car.vx, car.vz);
-
-      const cyaw = car.mesh.rotation.y;
-      if (player.mode === "walk" && !player.ragdoll && speed > 3.0 &&
-          outsideBox(car.mesh.position.x, car.mesh.position.z, cyaw, car.halfW, car.halfL, player.x, player.z) < 0.25) {
-
-        const nx = dx / d, nz = dz / d;
-        const impX = car.vx * 0.9 + nx * 4;
-        const impZ = car.vz * 0.9 + nz * 4;
-        const up    = Math.max(6, Math.min(14, speed * 0.9));
-        const spins = Math.max(15, Math.min(25, speed * 2));
-
-        if (_hitPlayer(impX, impZ, up, spins)) {
-          Blood.spray(_scene, player.x, 1.0, player.z, {
-            count: Math.min(60, 20 + Math.round(speed * 3)),
-            spread: 6,
-          });
-          Blood.splat(_scene, player.x, player.z);
-
-          const C = window.__ph3d_combat;
-          const dmg = Math.min(100, 20 + speed * 6);
-          try { C && C.damage && C.damage(dmg, "npc-car"); } catch (e) {}
-          try { C && C.flash  && C.flash(0.8); } catch (e) {}
-          _toast("\uD83D\uDCA5 Hit by " + (car.model === "taxi" ? "taxi" : "car"));
-          try {
-            CrashFX.impact(player.x, 1.0, player.z, { power: _clamp(0.6 + speed / 30, 0.6, 1.2), dust: true });
-            CrashFX.hurt(0.8);
-            CrashFX.slowmo(0.3, 0.55);
-            CrashFX.shake(0.9, 0.7);
-          } catch (e) {}
-          car.hitCd = 2.5;
-        }
-      } else if (player.mode === "drive" && speed > 4.0 &&
-                 /* closing speed: touching a car that moves the same way you do is not a crash */
-                 Math.hypot(car.vx - Math.sin(player.heading || 0) * (player.speed || 0),
-                            car.vz - Math.cos(player.heading || 0) * (player.speed || 0)) > 6.0 &&
-                 boxesOverlap(car.mesh.position.x, car.mesh.position.z, cyaw, car.halfW, car.halfL,
-                              player.x, player.z, player.heading || 0, (player.halfW || 1.0), (player.halfL || 2.4))) {
-
-        const rel = Math.hypot(car.vx - Math.sin(player.heading || 0) * (player.speed || 0),
-                               car.vz - Math.cos(player.heading || 0) * (player.speed || 0));
-        _hitPlayerCar(car.vx, car.vz, car.mass, rel);
-
-        const cx = (player.x + car.mesh.position.x) * 0.5, cz = (player.z + car.mesh.position.z) * 0.5;
-        Blood.spray(_scene, cx, 0.8, cz, { count: 10, spread: 3, color: 0xffcc5e, gravity: -18 });
-        /* the crash itself: sparks, glass, smoke, camera shake, hit-stop … and the NPC car is hurt too */
-        try {
-          const power = _clamp(rel / 26, 0.25, 1.25);
-          CrashFX.impact(cx, 0.9, cz, { power, color: car.colorHex, dir: { x: car.vx, z: car.vz } });
-          this.hurt(car, rel * 2.6, {
-            power,
-            dir: { x: car.mesh.position.x - player.x + Math.sin(player.heading || 0) * (player.speed || 0) * 0.4,
-                   z: car.mesh.position.z - player.z + Math.cos(player.heading || 0) * (player.speed || 0) * 0.4 },
-          });
-        } catch (e) { console.warn("[npc-cars] crash fx", e); }
-
-        /* Crime: player rammed an NPC car */
-        try {
-          const Cr = window.__ph3d_crime;
-          if (Cr && Cr.addEvent && speed > 6 && Math.abs(player.speed || 0) > 9 && rel > 12) {   /* only a real ram by the player */
-            Cr.addEvent("attack", 15, "You");
-          }
-        } catch (e) {}
-
-        car.hitCd = 2.0;
-      }
     }
-
-    /* ── car ↔ car bounce (only on real overlap — following logic keeps
-          cars apart, this is the safety net at junctions) ─────────── */
-    for (let i = 0; i < this.list.length; i++) {
-      for (let j = i + 1; j < this.list.length; j++) {
-        const a = this.list[i], b = this.list[j];
-        if (a.dead || b.dead) continue;
-        const dx = b.mesh.position.x - a.mesh.position.x;
-        const dz = b.mesh.position.z - a.mesh.position.z;
-        const d2 = dx * dx + dz * dz;
-        const rSum = a.radius + b.radius;
-        if (d2 > rSum * rSum) continue;
-        if (!boxesOverlap(a.mesh.position.x, a.mesh.position.z, a.mesh.rotation.y, a.halfW, a.halfL,
-                          b.mesh.position.x, b.mesh.position.z, b.mesh.rotation.y, b.halfW, b.halfL)) continue;
-
-        const d = Math.sqrt(d2) || 0.001;
-        const nx = dx / d, nz = dz / d;
-        const overlap = Math.min(0.5, Math.max(0.05, rSum - d));
-        const totalMass = a.mass + b.mass;
-        const closing = Math.abs((b.vx - a.vx) * nx + (b.vz - a.vz) * nz);
-        if (closing > 4 && !(a._cc > 0)) {
-          a._cc = b._cc = 1.2;
-          try {
-            CrashFX.impact((a.mesh.position.x + b.mesh.position.x) * 0.5, 0.9, (a.mesh.position.z + b.mesh.position.z) * 0.5, { power: _clamp(closing / 26, 0.2, 0.9), color: a.colorHex, shakeScale: 0.35 });
-            this.hurt(a, closing * 2, { power: 0.5, dir: { x: -nx, z: -nz } });
-            this.hurt(b, closing * 2, { power: 0.5, dir: { x: nx, z: nz } });
-          } catch (e) {}
-        }
-
-        a.mesh.position.x -= nx * overlap * (b.mass / totalMass);
-        a.mesh.position.z -= nz * overlap * (b.mass / totalMass);
-        b.mesh.position.x += nx * overlap * (a.mass / totalMass);
-        b.mesh.position.z += nz * overlap * (a.mass / totalMass);
-      }
-    }
+    /* NPC cars pass through each other and through the player.
+       No car-to-car bounce, no wrecks, no accidents.
+       Pedestrians are the only thing an NPC car can hit. */
   },
 
   /* ── Damage, wrecks and explosions ─────────────────────────────── */

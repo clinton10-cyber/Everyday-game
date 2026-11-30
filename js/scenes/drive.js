@@ -734,6 +734,15 @@ const POLICE_MODEL_CORRECTION = -Math.PI / 2;
     get floorY() { return walker.y; },
     get opts()   { return walker.opts; },
     get aimPitch() { return walker.pitch || 0; },
+    /* The animator writes walk amount onto the walker. This proxy is what the
+       guns actually read — without it a drawn gun thinks you are standing still
+       and locks the legs in the firing stance while the body slides. */
+    get state() { return walker.state; },
+    get onGround() { return walker.onGround !== false; },
+    get jet() { return jet; },
+    get aiming() { return !!walker.aiming; },
+    get _moveAmt() { return walker._moveAmt || 0; },
+    get _gunVisPitch() { return walker._gunVisPitch; },
     getAim() {
       const gun = gunOutNow();
       const cp = Math.cos(walker.pitch || 0), sp = Math.sin(walker.pitch || 0), yawA = gun ? walkCameraYaw : walker.yaw;
@@ -2555,23 +2564,7 @@ try {
           const res = resolveAABBs(nx, nz, WALK_RADIUS, worldAABBs, walker.y);
           walker.x = res[0]; walker.z = res[1];
 
-          try {
-            const npcCars = window.__ph3d_npc_cars;
-            if (npcCars && npcCars.list) {
-              for (const npcCar of npcCars.list) {
-                if (npcCar.dead && !(npcCar.wreck && npcCar.wreck.landed)) continue;   /* flying wreck */
-                const dx = walker.x - npcCar.mesh.position.x;
-                const dz = walker.z - npcCar.mesh.position.z;
-                const r = npcCar.radius + WALK_RADIUS;
-                const d2 = dx*dx + dz*dz;
-                if (d2 < r*r && d2 > 1e-6) {
-                  const d = Math.sqrt(d2);
-                  walker.x = npcCar.mesh.position.x + (dx/d)*r;
-                  walker.z = npcCar.mesh.position.z + (dz/d)*r;
-                }
-              }
-            }
-          } catch (e) {}
+          /* NPC cars are not solid. You walk through them; they only hit NPC pedestrians. */
 
           const dxC = walker.x - carPos.x;
           const dzC = walker.z - carPos.z;

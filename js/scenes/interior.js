@@ -9,6 +9,7 @@ import { ThirdPersonControls } from "../core/thirdperson.js";
 import { NPCs } from "../core/npcs.js";
 import { NpcTalk } from "../core/npc-talk.js";
 import { Sfx } from "../core/sfx.js";
+import { Blood } from "../core/blood.js";
 
 export async function interiorScene(params, router) {
   const { id, parent } = params;
@@ -233,6 +234,21 @@ export async function interiorScene(params, router) {
     console.warn("[interior] NPC spawn failed:", e);
   }
 
+  /* Drive already ticks Blood every frame (streaks, floor splats, fade).
+     Interiors were spraying the same particles and never stepping them,
+     so hits sat as frozen dots. Step and clear them here, same system. */
+  {
+    const prevUpdate = scene.update || function () {};
+    scene.update = function (dt, t) {
+      prevUpdate.call(this, dt, t);
+      try { Blood.tick(dt); } catch (e) {}
+    };
+    const prevDispose = scene.dispose || function () {};
+    scene.dispose = function () {
+      try { Blood.clear(); } catch (e) {}
+      prevDispose.call(this);
+    };
+  }
 
   return scene;
 }

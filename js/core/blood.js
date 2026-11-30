@@ -134,6 +134,9 @@ export const Blood = {
   },
 
   tick(dt) {
+    const now = (typeof performance !== "undefined" ? performance.now() : Date.now());
+    if (now - (this._lastTick || 0) < 2) return;   /* drive + interior both call this; don't double-step one frame */
+    this._lastTick = now;
     const list = this._active;
     for (let i = list.length - 1; i >= 0; i--) {
       const s = list[i];
