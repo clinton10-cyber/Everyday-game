@@ -375,4 +375,25 @@ export const AudioSystem = {
     if (!this._timer) this._timer = setInterval(() => this._tick(), 50);
     return this.muted;
   },
+
+  /** Silence beds / life SFX while the tab or app is in the background */
+  setAppHidden(hidden) {
+    this._appHidden = !!hidden;
+    if (this._appHidden) {
+      this._wantedBeforeHide = this._wanted;
+      this.stopAmbient();
+      if (this.ctx && this.ctx.state === "running") {
+        try { this.ctx.suspend(); } catch (e) {}
+      }
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+    } else {
+      if (this.ctx && this.ctx.state === "suspended") {
+        try { this.ctx.resume(); } catch (e) {}
+      }
+      if (this._wantedBeforeHide) {
+        this._wanted = true;
+        this._refresh();
+      }
+    }
+  },
 };
