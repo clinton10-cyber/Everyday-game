@@ -1,6 +1,7 @@
 import { createJetpack } from "./jetpack.js";
 import { createSpeedFx } from "./speed-fx.js";
 import { horizontalToVertical } from "./fov.js";
+import { WeaponWheel } from "./weapon-wheel.js";
 import * as THREE from "three";
 import { Wardrobe } from "./wardrobe.js";
 import { WardrobeUI } from "./wardrobeui.js";
@@ -313,9 +314,31 @@ export class ThirdPersonControls {
       return b;
     };
     this._viewBtn = null; /* first-person view removed — third-person only */
-    this._aimBtn = makeCombatButton("ph3d-aim-btn", "AIM", () => this.setAiming(!this.aiming));
+    this._aimBtn = makeCombatButton("ph3d-aim-btn", "AIM", () => {});
+    {
+      /* AIM: tap toggles aim; HOLD + DRAG orbits the camera / aim while the other thumb keeps FIRE going
+         (each finger is its own pointer, so firing is never interrupted by the drag). */
+      const ab = this._aimBtn; let drag = null;
+      ab.addEventListener("pointerdown", (e) => {
+        e.preventDefault(); e.stopPropagation(); window.__ph3d_lastHudTouch = performance.now();
+        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, was: this.aiming };
+        try { ab.setPointerCapture(e.pointerId); } catch (err) {}
+        if (!this.aiming) this.setAiming(true);
+      }, { passive: false, capture: true });
+      ab.addEventListener("pointermove", (e) => {
+        if (!drag || e.pointerId !== drag.id) return;
+        const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
+        if (drag.moved > 6) this._lookDelta(dx, dy);
+      }, { capture: true });
+      const end = (e) => {
+        if (!drag || e.pointerId !== drag.id) return;
+        if (drag.was && drag.moved <= 6) this.setAiming(false);     /* a plain tap while aiming = stop aiming */
+        drag = null;
+      };
+      ["pointerup", "pointercancel", "lostpointercapture"].forEach((k) => ab.addEventListener(k, end, { capture: true }));
+    }
     this._shoulderBtn = makeCombatButton("ph3d-shoulder-btn", "RIGHT SHOULDER", () => this.swapShoulder());
-    this._switchBtn = makeCombatButton("ph3d-switch-btn", "SWITCH", () => { if (this.weapons) { this.weapons.next(1); this._flashWeaponName(); this._ul(); } });
+    this._switchBtn = makeCombatButton("ph3d-switch-btn", "SWITCH", () => { if (this.weapons) WeaponWheel.toggle({ weapons: this.weapons, onPick: () => { this._flashWeaponName(); this._ul(); } }); });
     this._syncCombatButtons();
 
     const oldJump = document.getElementById("ph3d-jump-btn"); oldJump && oldJump.remove();
@@ -829,22 +852,7 @@ export class ThirdPersonControls {
         this.joy.dx = Math.cos(a) * m / 70; this.joy.dy = Math.sin(a) * m / 70;
       }
       if (this.look.on && e.pointerId === this.look.id) {
-        const _ls = window.__ph3d_lookSens || 1;
-        const _zs = this._lookZoomScale();
-        const dx = (e.clientX - this.look.x) * _ls * _zs, dy = (e.clientY - this.look.y) * _ls * _zs;
-
-        const gunOut = this._isGunWeapon();
-
-        if (gunOut) {
-          /* horizontal → rotate the character; camera mirrors it */
-          this.yaw -= dx * 0.0045;
-          this.camYaw = this.yaw + Math.PI;
-          /* vertical → tilt aim */
-          this.aimPitch = Math.max(-1.05, Math.min(1.05, this.aimPitch - dy * 0.004));
-        } else {
-          this.camYaw -= dx * 0.0045;
-          this.camPitch = Math.max(0.05, Math.min(LOOK_PITCH_MAX, this.camPitch - dy * 0.0035));
-        }
+        this._lookDelta(e.clientX - this.look.x, e.clientY - this.look.y);
         this.look.x = e.clientX; this.look.y = e.clientY;
       }
     };
@@ -862,6 +870,22 @@ export class ThirdPersonControls {
     el.addEventListener("wheel", this._nz, { passive: false });
     el.addEventListener("gesturestart", this._nz, { passive: false });
     el.addEventListener("gesturechange", this._nz, { passive: false });
+  }
+
+  /* look / orbit by a pointer movement in pixels (look zone drag and AIM-button drag share this) */
+  _lookDelta(rdx, rdy) {
+    const _ls = window.__ph3d_lookSens || 1, _zs = this._lookZoomScale();
+    const dx = rdx * _ls * _zs, dy = rdy * _ls * _zs;
+    if (this._isGunWeapon()) {
+      /* horizontal → rotate the character; camera mirrors it */
+      this.yaw -= dx * 0.0045;
+      this.camYaw = this.yaw + Math.PI;
+      /* vertical → tilt aim */
+      this.aimPitch = Math.max(-1.05, Math.min(1.05, this.aimPitch - dy * 0.004));
+    } else {
+      this.camYaw -= dx * 0.0045;
+      this.camPitch = Math.max(0.05, Math.min(LOOK_PITCH_MAX, this.camPitch - dy * 0.0035));
+    }
   }
 
   setPhoneHold(v) { this.phoneHold = !!v; this._ul(); }
