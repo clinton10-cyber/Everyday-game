@@ -1,0 +1,42 @@
+<!doctype html><meta charset="utf-8"><title>Hero lab</title>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.min.js","three/addons/":"../vendor/three/addons/"}}</script>
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style>
+<script type="module">
+import * as THREE from "three";
+import { buildCharacter } from "../js/characters/lowpoly.js";
+import { animate } from "../js/characters/animator.js";
+import { Wardrobe, COSTUME_INFO } from "../js/core/wardrobe.js";
+
+/* usage:  hero-lab.html?hero=skyswing&yaw=0&look=faceted|classic&w=480&h=640&pose=a|idle
+   window.__heroes -> list of costume ids ;  window.__ready -> true when the frame is rendered */
+const q = new URLSearchParams(location.search);
+const W = +(q.get("w") || 480), H = +(q.get("h") || 640);
+const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+R.setPixelRatio(1); R.setSize(W, H); document.body.appendChild(R.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x2a3140);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x556070, 1.6));
+const sun = new THREE.DirectionalLight(0xfff2dd, 1.9); sun.position.set(2.5, 4, 3.5); scene.add(sun);
+const rim = new THREE.DirectionalLight(0x7aa7ff, 0.9); rim.position.set(-3, 2.5, -3); scene.add(rim);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(2.2, 48), new THREE.MeshLambertMaterial({ color: 0x3a4252 })); floor.rotation.x = -Math.PI / 2; scene.add(floor);
+
+const HEROES = ["skyswing","stormcaller","despot","trickster","chromefist","sentinel","aerowing","titan","shadowclaw"];
+window.__heroes = HEROES;
+const id = q.get("hero") || "skyswing", yaw = +(q.get("yaw") || 0) * Math.PI / 180, look = q.get("look") || "faceted";
+
+const cfg = JSON.parse(JSON.stringify(Wardrobe.config));
+cfg.costume = id === "none" ? null : id; cfg.costumeColor = null; cfg.costumeColor2 = null;
+if (look === "classic") cfg.bodyStyle = "classic";
+const C = buildCharacter(cfg);
+scene.add(C.root);
+const ctl = { rig: C.rig, pos: { x: 0, z: 0 }, yaw: 0, state: "standing", vel: { x: 0, y: 0, z: 0 }, onGround: true, _guard: false };
+if ((q.get("pose") || "a") === "a") ctl._overlay = (Rr) => { Rr.armL.shoulder.rotation.z += 0.30; Rr.armR.shoulder.rotation.z -= 0.30; };
+for (let i = 0; i < 30; i++) animate(ctl, 1 / 60);
+C.root.rotation.y = yaw;
+
+const cam = new THREE.PerspectiveCamera(+(q.get("fov") || 26), W / H, 0.1, 50);
+const dist = +(q.get("dist") || 4.4), ty = +(q.get("ty") || 0.98);
+cam.position.set(0, ty + 0.15, dist); cam.lookAt(0, ty, 0);
+R.render(scene, cam);
+window.__ready = true;
+</script>

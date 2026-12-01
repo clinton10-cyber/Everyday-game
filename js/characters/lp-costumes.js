@@ -17,6 +17,16 @@ export function buildCostume(cfg, M, head, spine, hips, B) {
   const back = (B ? B.szT * 0.19 : 0.135) + 0.02;
   const front = (B ? B.szT * 0.20 : 0.14) + 0.02;
   const cape = (w, h, mt, y = 0.10, rx = 0.10) => { const c = m(BX(w, h, 0.025), mt, 0, y, -back, spine); c.rotation.x = rx; return c; };
+  /* flowing cape (used by the original hero suits; main's hero_* capes use flow() below): narrow at the shoulders, wide at the hem, with a gentle outward flare (double-sided plane) */
+  const drape = (wTop, wBot, h, mt, y = 0.40, flare = 0.10, tilt = 0.06) => {
+    const g = new THREE.PlaneGeometry(1, 1, 2, 6), pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const u = pos.getX(i), v = pos.getY(i), tt = 0.5 - v;                     /* tt: 0 at the shoulders -> 1 at the hem */
+      pos.setXYZ(i, u * (wTop + (wBot - wTop) * tt), v * h, -flare * tt * tt + Math.sin(u * 5.5 + tt * 3) * 0.012 * tt);
+    }
+    g.computeVertexNormals();
+    const c = m(g, mt, 0, y - h / 2, -back - 0.015, spine); c.rotation.x = tilt; c.material.side = THREE.DoubleSide; return c;
+  };
   const eyes = (c, y = 0.095, z = 0.108, x = 0.05, r = 0.03) => { for (const sx of [-x, x]) { const e = m(SP(r, 8, 6), glow(c), sx, y, z); e.scale.set(1, 1.2, 0.5); } };
 
   /* tapered, gently waving cape (topW -> botW wide, h long); torn = jagged hem */
@@ -248,6 +258,202 @@ export function buildCostume(cfg, M, head, spine, hips, B) {
       m(torus(0.09, 0.008, 5, 16, Math.PI * 1.4), mat("#222"), 0, 0.33, front - 0.02, spine, ).rotation.x = Math.PI / 2;
       m(SP(0.016, 6, 5), mat(S), 0.05, 0.12, front, spine);
       m(BX(0.07, 0.07, 0.01), lam("#fff"), 0, 0.02, 0.1).visible = false; break;
+    }
+    /* ════════ ORIGINAL HERO SUITS (head / spine / hips props; arm props are in buildCostumeArms) ════════ */
+    case "skyswing": {                       /* teal + charcoal web-runner: goggled cowl, node emblem, wrist launchers */
+      const cowl = m(new THREE.SphereGeometry(0.113, 14, 10, 0, 6.283, 0, 1.95), p, 0, 0.07, 0.002); cowl.scale.set(1.0, 1.08, 1.06);
+      for (const sx of [-1, 1]) {
+        const e = m(SP(0.036, 8, 6), glow(0xf8fafc), sx * 0.048, 0.092, 0.101); e.scale.set(1.55, 0.78, 0.4); e.rotation.z = -sx * 0.4;
+        m(torus(0.03, 0.008, 4, 10), s, sx * 0.048, 0.092, 0.099).scale.set(1.5, 0.8, 1);
+      }
+      m(BX(0.12, 0.012, 0.012), s, 0, 0.115, 0.104);                              /* brow line */
+      const nodes = [[0, 0.30], [-0.045, 0.23], [0.045, 0.23]];
+      for (const [x, y] of nodes) m(SP(0.02, 8, 6), glow(S), x, y, front + 0.004, spine);
+      for (const [a, b] of [[0, 1], [0, 2], [1, 2]]) {
+        const [x1, y1] = nodes[a], [x2, y2] = nodes[b];
+        const bar = m(BX(Math.hypot(x2 - x1, y2 - y1), 0.01, 0.008), glow(S), (x1 + x2) / 2, (y1 + y2) / 2, front + 0.004, spine);
+        bar.rotation.z = Math.atan2(y2 - y1, x2 - x1);
+      }
+      for (const sx of [-1, 1]) m(BX(0.03, 0.34, 0.012), s, sx * 0.105, 0.16, front, spine);   /* side stripes */
+      break;
+    }
+    case "stormcaller": {                    /* silver armour, royal-blue cape, circlet with fins, storm maul on the back */
+      const silver = mat("#c9d1da"), steel = mat("#6b7280");
+      m(torus(0.106, 0.011, 5, 16), mat(S), 0, 0.128, 0, Math.PI / 2, 0, 0);
+      m(SP(0.017, 6, 5), glow(0x7dd3fc), 0, 0.128, 0.106);
+      for (const sx of [-1, 1]) { const f = m(CO(0.03, 0.10, 4), silver, sx * 0.112, 0.16, 0); f.rotation.z = -sx * 0.8; }
+      drape(0.30, 0.56, 0.86, mat(S, DS), 0.42, 0.12);
+      for (const sx of [-1, 1]) {
+        m(SP(0.088, 10, 8), silver, sx * (B ? B.shoulderX : 0.185), 0.395, 0, spine).scale.set(1, 0.7, 1.05);
+        m(SP(0.02, 6, 5), mat("#fff"), sx * 0.13, 0.40, -0.075, spine);
+      }
+      for (const [x, y] of [[0, 0.30], [-0.062, 0.235], [0.062, 0.235]]) m(CY(0.03, 0.03, 0.012, 14), mat(S), x, y, front + 0.004, spine).rotation.x = Math.PI / 2;
+      m(BX(0.31, 0.04, 0.03), steel, 0, 0.0, front - 0.01, spine);               /* belt */
+      const g = new THREE.Group(); g.position.set(0.03, 0.17, -back - 0.07); g.rotation.z = -0.75; spine.add(g);
+      m(CY(0.013, 0.013, 0.62, 6), mat("#4a3b2a"), 0, 0, 0, g);                   /* maul: haft */
+      m(BX(0.17, 0.11, 0.11), steel, 0, 0.33, 0, g); m(BX(0.18, 0.02, 0.12), mat(S), 0, 0.33, 0, g);
+      m(CY(0.016, 0.016, 0.04, 6), mat("#222"), 0, -0.30, 0, g);
+      break;
+    }
+    case "despot": {                         /* hooded green cloak, steel faceplate with glowing eye slits, armoured shoulders */
+      const hood = m(new THREE.SphereGeometry(0.136, 14, 10, 2.3, 4.7, 0, 2.15), p, 0, 0.072, -0.012); hood.scale.set(1.0, 1.06, 1.08);
+      m(BX(0.168, 0.205, 0.028), mat(S), 0, 0.065, 0.118);                        /* faceplate */
+      m(BX(0.03, 0.12, 0.02), mat("#838b96"), 0, 0.06, 0.138);                    /* nose ridge */
+      for (const sx of [-1, 1]) m(BX(0.05, 0.014, 0.01), glow(0xff8a00), sx * 0.042, 0.092, 0.134).rotation.z = -sx * 0.18;
+      m(BX(0.07, 0.012, 0.01), mat("#2b2f36"), 0, 0.012, 0.134);                  /* mouth slit */
+      drape(0.34, 0.62, 0.96, mat(P, DS), 0.42, 0.14);
+      m(CY(0.135, 0.17, 0.09, 12, true), lam(P, DS), 0, 0.42, 0, spine);          /* cloak collar */
+      for (const sx of [-1, 1]) m(SP(0.098, 10, 8), mat(S), sx * (B ? B.shoulderX : 0.185), 0.385, 0, spine).scale.set(1.05, 0.72, 1.05);
+      m(BX(0.27, 0.23, 0.022), mat(S), 0, 0.24, front + 0.004, spine);            /* chest plate */
+      m(CY(0.035, 0.035, 0.012, 14), glow(0x22c55e), 0, 0.25, front + 0.016, spine).rotation.x = Math.PI / 2;
+      m(BX(0.31, 0.045, 0.03), mat("#3b4452"), 0, 0.0, front - 0.01, spine);
+      break;
+    }
+    case "trickster": {                      /* emerald + gold: crescent horns, circlet, green cape, chest straps */
+      const gold = mat(S);
+      m(CY(0.107, 0.107, 0.04, 14, true), lam(S, DS), 0, 0.12, 0);
+      for (const sx of [-1, 1]) {                                                  /* curved horn built from tapering segments */
+        const segs = 6, pts = [];
+        for (let k = 0; k <= segs; k++) { const t = k / segs; pts.push([sx * (0.082 + 0.085 * (1 - Math.cos(t * 1.25))), 0.14 + 0.135 * Math.sin(t * 1.3)]); }
+        for (let k = 0; k < segs; k++) {
+          const [x1, y1] = pts[k], [x2, y2] = pts[k + 1], len = Math.hypot(x2 - x1, y2 - y1), t = k / segs;
+          const seg = m(CY(0.011 * (1 - (k + 1) / (segs + 0.5)) + 0.003, 0.019 * (1 - t) + 0.006, len * 1.08, 6), gold, (x1 + x2) / 2, (y1 + y2) / 2, 0);
+          seg.rotation.z = -Math.atan2(x2 - x1, y2 - y1);
+        }
+      }
+      m(SP(0.016, 6, 5), glow(0x34d399), 0, 0.125, 0.106);
+      drape(0.30, 0.52, 0.80, mat(P, DS), 0.42, 0.12); m(BX(0.52, 0.035, 0.01), gold, 0, -0.38, -back - 0.05, spine);
+      for (const sx of [-1, 1]) { const st = m(BX(0.03, 0.40, 0.012), gold, sx * 0.06, 0.20, front + 0.004, spine); st.rotation.z = sx * 0.55; }
+      m(CY(0.034, 0.034, 0.012, 14), gold, 0, 0.30, front + 0.008, spine).rotation.x = Math.PI / 2;
+      m(BX(0.31, 0.04, 0.03), gold, 0, 0.0, front - 0.01, spine);
+      break;
+    }
+    case "chromefist": {                     /* black tactical suit, goggles + mouth guard, strap harness, shoulder plate (metal arm is in arms) */
+      m(BX(0.15, 0.062, 0.04), mat("#0a0c10"), 0, 0.012, 0.102);
+      for (let i = -2; i <= 2; i++) m(BX(0.01, 0.034, 0.012), mat("#4b5563"), i * 0.025, 0.012, 0.124);
+      m(BX(0.205, 0.034, 0.02), mat("#0a0c10"), 0, 0.092, 0.098);                  /* goggle band */
+      for (const sx of [-1, 1]) { m(torus(0.03, 0.009, 4, 10), mat("#9aa3ad"), sx * 0.047, 0.092, 0.112); m(SP(0.028, 8, 6), glow(0x67e8f9), sx * 0.047, 0.092, 0.108).scale.set(1, 1, 0.35); }
+      for (const sx of [-1, 1]) { const st = m(BX(0.03, 0.46, 0.012), mat("#0a0c10"), sx * 0.07, 0.19, front + 0.004, spine); st.rotation.z = sx * 0.5; }
+      m(BX(0.05, 0.05, 0.02), mat("#9aa3ad"), 0, 0.27, front + 0.012, spine);
+      m(BX(0.32, 0.05, 0.03), mat("#1f2937"), 0, 0.0, front - 0.01, spine);
+      for (const sx of [-1, 1]) m(BX(0.07, 0.09, 0.05), mat("#1f2937"), sx * 0.15, -0.05, front - 0.02, spine);   /* pouches */
+      break;
+    }
+    case "sentinel": {                       /* navy suit with white chevrons, cowl, hex shield on the back */
+      const cowl = m(new THREE.SphereGeometry(0.13, 14, 10, 2.45, 4.4, 0, 1.95), p, 0, 0.07, -0.004); cowl.scale.set(1.0, 1.08, 1.06);
+      m(torus(0.108, 0.01, 4, 14, Math.PI * 1.3), s, 0, 0.115, -0.005, Math.PI / 2, 0, 0.0).rotation.z = 0.0;
+      for (const sx of [-1, 1]) { const f = m(BX(0.012, 0.075, 0.05), s, sx * 0.118, 0.09, -0.01); f.rotation.z = -sx * 0.15; }
+      for (const y of [0.31, 0.245]) for (const sx of [-1, 1]) { const v = m(BX(0.105, 0.026, 0.012), s, sx * 0.047, y, front + 0.004, spine); v.rotation.z = sx * 0.5; }
+      m(BX(0.32, 0.045, 0.03), mat("#f8fafc"), 0, 0.0, front - 0.01, spine);
+      m(BX(0.30, 0.022, 0.012), s, 0, 0.385, front - 0.03, spine);                /* collar trim */
+      const sh = new THREE.Group(); sh.position.set(0, 0.17, -back - 0.05); spine.add(sh);
+      const disc = (r, c, z) => { const d = m(CY(r, r, 0.03, 6), c, 0, 0, z, sh); d.rotation.x = Math.PI / 2; d.rotation.y = Math.PI / 6; return d; };
+      disc(0.215, mat(S), 0); disc(0.17, mat(P), -0.012); disc(0.12, mat(S), -0.02);
+      const bolt = m(BX(0.03, 0.17, 0.012), mat("#dc2626"), 0, 0, -0.04, sh); bolt.rotation.z = 0.35;
+      m(BX(0.03, 0.10, 0.012), mat("#dc2626"), 0.03, -0.09, -0.04, sh).rotation.z = 0.35;
+      break;
+    }
+    case "aerowing": {                       /* orange goggles + a pair of articulated tech wings */
+      m(BX(0.205, 0.042, 0.024), mat("#1f2937"), 0, 0.092, 0.099);
+      for (const sx of [-1, 1]) m(SP(0.03, 8, 6), glow(0xfb923c), sx * 0.047, 0.092, 0.108).scale.set(1.15, 0.85, 0.35);
+      m(BX(0.30, 0.07, 0.02), mat("#1f2937"), 0, 0.36, front - 0.02, spine);     /* chest harness */
+      m(BX(0.05, 0.05, 0.012), mat(P), 0, 0.28, front + 0.004, spine);
+      for (const sx of [-1, 1]) {
+        const w = new THREE.Group(); w.position.set(sx * 0.075, 0.32, -back - 0.03); w.rotation.y = -sx * 0.5; spine.add(w);
+        const n = 6;
+        for (let i = 0; i < n; i++) {
+          const a = 0.12 + i * 0.2, len = 0.30 + Math.sin(i * 0.5) * 0.06 + i * 0.032;
+          const dir = new THREE.Vector3(Math.sin(a) * sx, Math.cos(a), 0);
+          const f = new THREE.Group(); f.position.copy(dir.clone().multiplyScalar(len / 2)); f.rotation.z = -sx * a; w.add(f);
+          m(BX(0.062, len, 0.012), s, 0, 0, 0, f);
+          m(BX(0.062, 0.03, 0.014), mat(P), 0, len / 2 - 0.015, 0, f);              /* coloured feather tip */
+        }
+        m(SP(0.026, 8, 6), mat("#9ca3af"), 0, 0, 0, w);
+      }
+      break;
+    }
+    case "titan": {                          /* huge green brute: heavy brow + jaw, broad traps and pecs (body is scaled up by the costume) */
+      m(BX(0.175, 0.038, 0.06), lam("#3d7d2e"), 0, 0.118, 0.086).rotation.x = 0.28;
+      m(BX(0.13, 0.055, 0.07), M.skin, 0, 0.0, 0.07);
+      for (const sx of [-1, 1]) m(SP(0.018, 6, 5), glow(0xffffff), sx * 0.045, 0.084, 0.104).scale.set(1.3, 0.8, 0.4);
+      for (const sx of [-1, 1]) {
+        m(SP(0.095, 10, 8), M.skin, sx * 0.165, 0.405, -0.015, spine).scale.set(1.15, 0.8, 1.05);                     /* traps */
+        m(SP(0.078, 10, 8), M.skin, sx * 0.075, 0.275, front - 0.025, spine).scale.set(1.15, 0.85, 0.75);               /* pecs */
+      }
+      for (let i = 0; i < 3; i++) for (const sx of [-1, 1]) m(SP(0.04, 8, 6), M.skin, sx * 0.04, 0.17 - i * 0.065, front - 0.015, spine).scale.set(1.1, 0.8, 0.6);
+      for (let i = 0; i < 4; i++) m(BX(0.045, 0.1, 0.01), lam(S), -0.17 + i * 0.113, -0.05, front - 0.01, spine).rotation.z = 0.12;   /* ragged waistband */
+      break;
+    }
+    case "shadowclaw": {                     /* full black cowl with cat ears + glowing slit eyes, neon-trimmed suit, claws on the gloves */
+      const cowl = m(new THREE.SphereGeometry(0.114, 14, 10), p, 0, 0.072, 0.003); cowl.scale.set(1.0, 1.1, 1.07);
+      for (const sx of [-1, 1]) {
+        const ear = m(CO(0.04, 0.11, 4), p, sx * 0.072, 0.195, -0.012); ear.rotation.z = -sx * 0.28; ear.rotation.x = -0.12;
+        const inner = m(CO(0.022, 0.07, 4), glow(S), sx * 0.074, 0.19, 0.002); inner.rotation.z = -sx * 0.28; inner.rotation.x = -0.12;
+        const e = m(BX(0.05, 0.016, 0.012), glow(0xf8fafc), sx * 0.046, 0.086, 0.11); e.rotation.z = -sx * 0.3;
+      }
+      m(BX(0.045, 0.012, 0.012), mat("#1a2330"), 0, 0.03, 0.112);                  /* muzzle seam */
+      for (const sx of [-1, 1]) { const l = m(BX(0.012, 0.36, 0.008), glow(S), sx * 0.075, 0.20, front + 0.004, spine); l.rotation.z = sx * 0.28; }
+      m(BX(0.33, 0.014, 0.012), glow(S), 0, 0.0, front + 0.002, spine);
+      m(BX(0.012, 0.12, 0.012), glow(S), 0, 0.33, front + 0.004, spine);
+      for (const sx of [-1, 1]) m(BX(0.012, 0.5, 0.008), glow(S), sx * 0.075, -0.18, front - 0.04, hips);
+      break;
+    }
+  }
+}
+/* Arm pieces for the hero suits (bracers, metal arm, fists, claws, launchers). The arms are built AFTER the
+   head/spine props, so this is a second pass that attaches to rig.armL / rig.armR (+1 = the character's left). */
+export function buildCostumeArms(cfg, M, rig, B) {
+  const info = cfg._costume; if (!info || !rig || !rig.armL || !rig.armR) return;
+  const { name, P, S } = info;
+  const mat = (c, o) => lam(c, o), p = mat(P), s = mat(S);
+  const m = (geo, mt, parent, x, y, z) => mk(geo, mt, parent, x, y, z);
+  const SP = sphere, CY = cyl, CO = cone, BX = box;
+  const bracer = (arm, c, y = -0.165, r = 0.058) => { m(CY(r, r * 0.92, 0.10, 10), c, arm.elbow, 0, y, 0); };
+  for (const side of [1, -1]) {
+    const arm = side > 0 ? rig.armL : rig.armR;
+    switch (name) {
+      case "skyswing": {
+        bracer(arm, s, -0.16, 0.054);
+        m(BX(0.05, 0.075, 0.045), mat("#0f172a"), arm.elbow, 0, -0.14, 0.05);
+        m(SP(0.014, 6, 5), glow(S), arm.elbow, 0, -0.14, 0.076);
+        break;
+      }
+      case "stormcaller": bracer(arm, mat("#e5e7eb")); m(torus(0.058, 0.008, 4, 12), s, arm.elbow, 0, -0.115, 0).rotation.x = Math.PI / 2; break;
+      case "despot":      bracer(arm, s, -0.16, 0.062); m(SP(0.02, 6, 5), glow(0x22c55e), arm.elbow, 0, -0.16, 0.058); break;
+      case "trickster":   bracer(arm, s); m(torus(0.056, 0.007, 4, 12), mat("#fff3b0"), arm.elbow, 0, -0.115, 0).rotation.x = Math.PI / 2; break;
+      case "sentinel":    bracer(arm, s, -0.15, 0.06); m(BX(0.04, 0.06, 0.012), mat("#dc2626"), arm.elbow, 0, -0.15, 0.062); break;
+      case "aerowing":    bracer(arm, mat("#1f2937")); m(SP(0.014, 6, 5), glow(0xfb923c), arm.elbow, 0, -0.165, 0.058); break;
+      case "chromefist": {
+        if (side > 0) {                                    /* the left arm is metal */
+          const chrome = mat("#cfd6de"), dark = mat("#7b8591");
+          m(CY(0.07, 0.062, 0.26, 10), chrome, arm.shoulder, 0, -0.135, 0);
+          m(SP(0.095, 10, 8), chrome, arm.shoulder, 0.015, 0.02, 0).scale.set(1.05, 0.75, 1.05);
+          for (const y of [-0.06, -0.16]) m(torus(0.07, 0.007, 4, 12), dark, arm.shoulder, 0, y, 0).rotation.x = Math.PI / 2;
+          m(CY(0.06, 0.052, 0.25, 10), chrome, arm.elbow, 0, -0.125, 0);
+          m(SP(0.062, 8, 6), dark, arm.elbow, 0, 0, 0);
+          for (const y of [-0.07, -0.18]) m(torus(0.06, 0.007, 4, 12), dark, arm.elbow, 0, y, 0).rotation.x = Math.PI / 2;
+          m(BX(0.075, 0.12, 0.055), chrome, arm.wrist, 0, -0.055, 0);
+          for (let i = 0; i < 4; i++) m(BX(0.016, 0.05, 0.012), dark, arm.wrist, (i - 1.5) * 0.02, -0.12, 0.028);
+        } else { bracer(arm, mat("#1f2937"), -0.165, 0.058); }
+        break;
+      }
+      case "titan": {
+        m(CY(0.092, 0.078, 0.30, 10), M.skin, arm.shoulder, 0, -0.135, 0);                  /* upper arm */
+        m(SP(0.088, 10, 8), M.skin, arm.shoulder, 0, -0.075, 0.012).scale.set(1, 1.1, 1.05);   /* bicep bulge */
+        m(CY(0.094, 0.066, 0.27, 10), M.skin, arm.elbow, 0, -0.125, 0);                     /* forearm (thick at the elbow) */
+        m(SP(0.082, 10, 8), M.skin, arm.wrist, 0, -0.07, 0.005);                            /* fist */
+        break;
+      }
+      case "shadowclaw": {
+        m(CY(0.058, 0.052, 0.11, 10), mat("#0b0f14"), arm.elbow, 0, -0.165, 0);
+        m(torus(0.057, 0.006, 4, 12), glow(S), arm.elbow, 0, -0.118, 0).rotation.x = Math.PI / 2;
+        for (let i = -1; i <= 1; i++) {                    /* three claws, pointing forward from the knuckles */
+          const c = m(CO(0.011, 0.17, 5), mat("#e2e8f0"), arm.wrist, i * 0.026, -0.10, 0.07);
+          c.rotation.x = Math.PI / 2 + 0.12;
+        }
+        m(BX(0.08, 0.04, 0.05), mat("#0b0f14"), arm.wrist, 0, -0.095, 0.03);
+        break;
+      }
     }
   }
 }
