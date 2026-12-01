@@ -182,6 +182,46 @@ export const COSTUME_INFO = {
                outfit: { topStyle: "hoodie", topColor: "P", topPattern: "solid", topAccent: "S", bottomStyle: "tracksuit", bottomColor: "#15262a", bottomPattern: "solid", bottomAccent: 1, shoeStyle: "hightops", shoeColor: "S" } },
   hero_jester:    { body: { build: -0.45, height: 1.03 }, icon: "🎭", label: "Mirage Jester", price: 15000, P: "#6d28d9", S: "#e8b923",
                outfit: { topStyle: "longsleeve", topColor: "P", topPattern: "stripes-v", topAccent: "S", bottomStyle: "leggings", bottomColor: "#1c1230", bottomPattern: "solid", shoeStyle: "boots", shoeColor: "S" } },
+  /* ── ORIGINAL HERO SUITS ─────────────────────────────────────────────
+     Inspired by classic superhero archetypes but original designs, names and colours
+     (no trademarked characters, logos or trade dress). */
+  skyswing:    { icon: "🕸️", P: "#1f2937", S: "#14b8a6",
+                 outfit: { topStyle: "longsleeve", topColor: "P", topPattern: "stripes-v", topAccent: "#0f766e",
+                           bottomStyle: "leggings", bottomColor: "P", bottomPattern: "solid",
+                           shoeStyle: "boots", shoeColor: "S" } },
+  stormcaller: { icon: "⚡", P: "#aeb7c2", S: "#1d4ed8",
+                 outfit: { topStyle: "longsleeve", topColor: "P", topPattern: "solid",
+                           bottomStyle: "leggings", bottomColor: "#3b4452", bottomPattern: "solid",
+                           shoeStyle: "boots", shoeColor: "#6b7280" } },
+  despot:      { icon: "🦹", P: "#14532d", S: "#9ca3af",
+                 outfit: { topStyle: "longsleeve", topColor: "#1f2a22", topPattern: "solid",
+                           bottomStyle: "leggings", bottomColor: "#1f2a22", bottomPattern: "solid",
+                           shoeStyle: "boots", shoeColor: "S" } },
+  trickster:   { icon: "🎭", P: "#047857", S: "#d4af37",
+                 outfit: { topStyle: "longsleeve", topColor: "P", topPattern: "solid",
+                           bottomStyle: "leggings", bottomColor: "#0b2e22", bottomPattern: "solid",
+                           shoeStyle: "boots", shoeColor: "S" } },
+  chromefist:  { icon: "🦾", P: "#111827", S: "#cfd6de",
+                 outfit: { topStyle: "longsleeve", topColor: "P", topPattern: "solid",
+                           bottomStyle: "cargo", bottomColor: "P", bottomPattern: "solid",
+                           shoeStyle: "boots", shoeColor: "#050608" } },
+  sentinel:    { icon: "🛡️", P: "#1e3a8a", S: "#f1f5f9",
+                 outfit: { topStyle: "longsleeve", topColor: "P", topPattern: "solid",
+                           bottomStyle: "leggings", bottomColor: "P", bottomPattern: "solid",
+                           shoeStyle: "boots", shoeColor: "S" } },
+  aerowing:    { icon: "🪽", P: "#c2410c", S: "#4b5563",
+                 outfit: { topStyle: "bomber", topColor: "#3f4651", topPattern: "solid", topAccent: "P",
+                           bottomStyle: "cargo", bottomColor: "#2b3038", bottomPattern: "solid",
+                           shoeStyle: "boots", shoeColor: "P" } },
+  titan:       { icon: "💪", P: "#57534e", S: "#b45309",
+                 outfit: { topStyle: "tank", topColor: "#4d9a3a", topPattern: "solid",
+                           bottomStyle: "shorts", bottomColor: "P", bottomPattern: "solid",
+                           shoeStyle: "barefoot" },
+                 skin: "#4d9a3a", bulk: 1.34, tall: 1.12 },
+  shadowclaw:  { icon: "🐾", P: "#0b0f14", S: "#22d3ee",
+                 outfit: { topStyle: "longsleeve", topColor: "P", topPattern: "solid",
+                           bottomStyle: "leggings", bottomColor: "P", bottomPattern: "solid",
+                           shoeStyle: "boots", shoeColor: "P" } },
 };
 export const COSTUME_STYLES = Object.keys(COSTUME_INFO);
 
@@ -462,6 +502,8 @@ export const Wardrobe = {
     out._costume = { name: config.costume, P, S };
     if (info.skin) out._skin = info.skin;
     if (info.body) { out.build = info.body.build; out.bodyHeight = info.body.height; out.bodyWidth = info.body.width || 1; }   /* hero costumes come with their own body shape */
+    if (info.bulk) out._bulk = info.bulk;          /* hero build: wider / taller body (e.g. titan) */
+    if (info.tall) out._tall = info.tall;
     return out;
   },
 
