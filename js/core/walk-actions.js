@@ -22,6 +22,7 @@ import { WrestlingModal } from "../ui/wrestling-modal.js";
 import { Pursuit } from "./pursuit.js";
 import { InteriorPoses } from "./interior-poses.js";
 import { isEmoteUnlocked, openStyleAbilityShop } from "./style-ability-shop.js";
+import { WeaponWheel } from "./weapon-wheel.js";
 
 const BASIC_EMOTES = [
   ["wave", "Wave"], ["clap", "Clap"],
@@ -72,17 +73,55 @@ export const WalkActions = {
     const wpn = document.createElement("button");
     wpn.id = "ph3d-wpn-btn";
     wpn.type = "button";
-    wpn.textContent = "WEAPON";
+    wpn.textContent = "SWITCH";
     wpn.style.cssText = "display:none;cursor:pointer;pointer-events:auto;touch-action:manipulation;";
     document.body.appendChild(wpn);
     wpn.addEventListener("pointerdown", (e) => {
       e.preventDefault(); e.stopPropagation();
       window.__ph3d_lastHudTouch = performance.now();
-      if (this._canAct()) { try { S.weapons.swap(); } catch (err) {} }
+      if (!this._canAct()) return;
+      /* SWITCH opens the circular weapon wheel: tap a gun, or press + slide to one and release */
+      if (WeaponWheel.isOpen()) { WeaponWheel.close(); return; }
+      try { WeaponWheel.open({ weapons: S.weapons, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY }); } catch (err) { console.warn("[wheel]", err); }
     }, { passive: false });
     ["pointerup", "pointermove", "click"].forEach((k) => wpn.addEventListener(k, (e) => { e.preventDefault(); e.stopPropagation(); }));
 
     const swallow = (e) => { e.preventDefault(); e.stopPropagation(); };
+
+    /* ── AIM: hold to aim (a quick tap toggles it); dragging from the button ORBITS the camera while aimed.
+          The FIRE button works with another finger at the same time, so you can aim, orbit and shoot together. ── */
+    let aimBtn = null;
+    if (S.aim) {
+      const old = document.getElementById("ph3d-aim-btn"); if (old) old.remove();
+      aimBtn = document.createElement("button");
+      aimBtn.id = "ph3d-aim-btn"; aimBtn.type = "button"; aimBtn.textContent = "AIM";
+      aimBtn.style.cssText = "display:none;cursor:pointer;pointer-events:auto;touch-action:none;";
+      document.body.appendChild(aimBtn);
+      let aimPid = null, ax = 0, ay = 0, t0 = 0, moved = 0, was = false;
+      aimBtn.addEventListener("pointerdown", (e) => {
+        swallow(e); window.__ph3d_lastHudTouch = performance.now();
+        if (aimPid !== null) return;
+        aimPid = e.pointerId; ax = e.clientX; ay = e.clientY; t0 = performance.now(); moved = 0;
+        was = !!S.aim.get(); S.aim.set(true);
+        try { aimBtn.setPointerCapture(e.pointerId); } catch (err) {}
+      }, { passive: false });
+      aimBtn.addEventListener("pointermove", (e) => {
+        if (e.pointerId !== aimPid) return;
+        swallow(e);
+        const dx = e.clientX - ax, dy = e.clientY - ay; ax = e.clientX; ay = e.clientY;
+        moved += Math.abs(dx) + Math.abs(dy);
+        if (S.onLook) S.onLook(dx, dy);
+      }, { passive: false });
+      const aimEnd = (e) => {
+        if (e.pointerId !== aimPid) return;
+        aimPid = null;
+        const held = performance.now() - t0;
+        if (moved < 10 && held < 230) S.aim.set(!was);      /* tap = toggle */
+        else S.aim.set(false);                               /* hold / drag = aim only while pressed */
+      };
+      ["pointerup", "pointercancel", "lostpointercapture"].forEach((k) => aimBtn.addEventListener(k, (e) => { if (k !== "lostpointercapture") swallow(e); aimEnd(e); }));
+      aimBtn.addEventListener("click", swallow);
+    }
     menu.addEventListener("click", (e) => {
       e.stopPropagation();
       this.openMenu();
@@ -90,9 +129,11 @@ export const WalkActions = {
     /* Armed: fire instantly on press. Unarmed: a plain TAP (on release)
        opens the wrestling picker, so the finger is already up and nothing
        in the picker needs a press-and-hold. */
+    let firePid = null, fx = 0, fy = 0;
     atk.addEventListener("pointerdown", (e) => {
       swallow(e);
       if (S.weapons && S.weapons.isArmed()) {
+        firePid = e.pointerId; fx = e.clientX; fy = e.clientY;       /* hold FIRE and drag to orbit while shooting */
         this.attack();
         S.weapons.setTrigger(true);                      /* keep firing while the button is held */
         try { atk.setPointerCapture(e.pointerId); } catch (err) {}
@@ -100,7 +141,13 @@ export const WalkActions = {
         setTimeout(() => { atk.style.transform = ""; }, 120);
       }
     }, { passive: false });
-    const releaseTrigger = () => { try { S.weapons && S.weapons.setTrigger(false); } catch (err) {} };
+    atk.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== firePid) return;
+      swallow(e);
+      const dx = e.clientX - fx, dy = e.clientY - fy; fx = e.clientX; fy = e.clientY;
+      if (S.onLook && S.weapons && S.weapons.isArmed()) S.onLook(dx, dy);
+    }, { passive: false });
+    const releaseTrigger = () => { firePid = null; try { S.weapons && S.weapons.setTrigger(false); } catch (err) {} };
     ["pointerup", "pointercancel", "lostpointercapture", "pointerleave"].forEach((k) => atk.addEventListener(k, releaseTrigger));
     window.addEventListener("blur", releaseTrigger);
     atk.addEventListener("click", (e) => {
@@ -125,11 +172,12 @@ export const WalkActions = {
           else WrestlingModal.toggle({ walker: S.walker, weapons: w, getMode: S.getMode });
           break;
         case "KeyQ":   this.openMenu();    break;
+        case "KeyG":   WeaponWheel.toggle({ weapons: w }); break;      /* circular weapon wheel */
       }
     };
     window.addEventListener("keydown", onKey);
 
-    S.menu = menu; S.atk = atk; S.wpn = wpn; S.onKey = onKey;
+    S.menu = menu; S.atk = atk; S.wpn = wpn; S.aimBtn = aimBtn; S.onKey = onKey;
     return this;
   },
 
@@ -258,9 +306,19 @@ export const WalkActions = {
     S.menu.style.display = walking ? "block" : "none";
     if (S.wpn) {
       S.wpn.style.display = walking ? "block" : "none";
-      const wl = S.weapons.isArmed() ? "FISTS" : "WEAPON";     /* shows what a tap will switch TO */
-      if (S.wpn.textContent !== wl) S.wpn.textContent = wl;
+      if (S.wpn.textContent !== "SWITCH") S.wpn.textContent = "SWITCH";
       S.wpn.classList.toggle("is-on", S.weapons.isArmed());
+    }
+
+    /* the weapon wheel and the aim state never outlive the situation they were opened in */
+    if (WeaponWheel.isOpen() && !can) WeaponWheel.close();
+    if (S.aimBtn) {
+      const canAim = walking && can && !!S.aim.can();
+      S.aimBtn.style.display = canAim ? "" : "none";
+      const on = !!S.aim.get();
+      S.aimBtn.classList.toggle("is-on", on);
+      const al = on ? "AIMING" : "AIM"; if (S.aimBtn.textContent !== al) S.aimBtn.textContent = al;
+      if (on && !canAim) S.aim.set(false);
     }
 
     const armed = walking;
@@ -286,6 +344,8 @@ export const WalkActions = {
     try { S.menu.remove(); } catch (e) {}
     try { S.atk.remove(); } catch (e) {}
     try { S.wpn && S.wpn.remove(); } catch (e) {}
+    try { S.aimBtn && S.aimBtn.remove(); } catch (e) {}
+    try { WeaponWheel.close(); } catch (e) {}
     try { HUD.closeSheet(); } catch (e) {}
     S = null;
   },
