@@ -742,6 +742,11 @@ const POLICE_MODEL_CORRECTION = -Math.PI / 2;
     get onGround() { return walker.onGround !== false; },
     get jet() { return jet; },
     get aiming() { return !!walker.aiming; },
+    get noShotgunScope() { return true; },        /* open-world aim zooms a little but does not hide the shotgun crosshair */
+    setAiming(v) {                                /* guns call this when you switch weapon; AIM button / wheel use it too */
+      walker.aiming = !!v;
+      try { walkerWeapons && walkerWeapons._syncCrosshair && walkerWeapons._syncCrosshair(); } catch (e) {}
+    },
     get _moveAmt() { return walker._moveAmt || 0; },
     get _gunVisPitch() { return walker._gunVisPitch; },
     getAim() {
@@ -1824,6 +1829,7 @@ const POLICE_MODEL_CORRECTION = -Math.PI / 2;
     },
     exit: exitCar,
     getMode: function () { return mode; },
+    getLook: function () { return { yaw: walkCameraYaw, pitch: walker.pitch || 0, aiming: !!walker.aiming, zoom: camera.zoom, ads: _adsK }; },
     getWalkState: function () { if (mode !== "walk") return null; return { walker, character, charRig }; },
     hitPlayer: hitPlayerByCar,
     hitPlayerCar: hitPlayerCarByCar,
@@ -1852,7 +1858,16 @@ const POLICE_MODEL_CORRECTION = -Math.PI / 2;
   const _camP = new THREE.Vector3(); const _camL = new THREE.Vector3();
   const _walkCamP = new THREE.Vector3();
   const _aimCamP = new THREE.Vector3();
-  let _lastWorldHitT = -10;
+
+  let _adsK = 0;                                   /* 0..1 aim blend (AIM button) */
+  const _scopeEl = document.createElement("div");  /* sniper scope: dark vignette + thin cross, shown while aimed with a sniper */
+  _scopeEl.id = "ph3d-scope";
+  _scopeEl.style.cssText = "position:fixed;inset:0;z-index:27;pointer-events:none;display:none;" +
+    "background:radial-gradient(circle at 50% 50%,rgba(0,0,0,0) 0,rgba(0,0,0,0) 27vmin,rgba(0,0,0,.94) 28.5vmin);";
+  _scopeEl.innerHTML = '<div style="position:absolute;left:50%;top:calc(50% - 28vmin);width:1px;height:56vmin;background:rgba(255,255,255,.55)"></div>' +
+    '<div style="position:absolute;top:50%;left:calc(50% - 28vmin);height:1px;width:56vmin;background:rgba(255,255,255,.55)"></div>' +
+    '<div style="position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#ff3b30"></div>';
+  document.body.appendChild(_scopeEl);  let _lastWorldHitT = -10;
 
   /* Reuse the historic buildTaxi helper */
   function buildTaxi() {
@@ -1963,7 +1978,17 @@ const POLICE_MODEL_CORRECTION = -Math.PI / 2;
 
   /* ── Weapons + emotes on foot (menu, keys, buttons) ────────── */
   try {
-    WalkActions.mount({ walker, weapons: walkerWeapons, getMode: () => mode });
+    /* dragging the AIM or FIRE button orbits the camera exactly like a drag on the screen (slightly finer while aimed) */
+    const lookBy = (dx, dy) => {
+      if (mode !== "walk") return;
+      const ls = (window.__ph3d_lookSens || 1) * (walker.aiming ? 0.7 : 1);
+      walkCameraYaw -= dx * 0.0055 * ls;
+      walker.pitch = Math.max(-1.15, Math.min(1.15, (walker.pitch || 0) - dy * 0.0045 * ls));
+    };
+    WalkActions.mount({
+      walker, weapons: walkerWeapons, getMode: () => mode, onLook: lookBy,
+      aim: { get: () => !!walker.aiming, set: (v) => weaponCtl.setAiming(v), can: () => gunOutNow() },
+    });
   } catch (e) { console.warn("[drive] WalkActions:", e); }
 
   /* ── Single-player kidnap flow ──────────────────────────────── */
@@ -2035,6 +2060,7 @@ const POLICE_MODEL_CORRECTION = -Math.PI / 2;
                model === "hoverboard" ? "HOVERBOARD X-1" : model === "skyfury" ? "SKYFURY JET" : "G-WAGON"),
     hint: "",
     dispose: function () {
+      try { _scopeEl.remove(); camera.zoom = 1; camera.updateProjectionMatrix(); } catch (_) {}
       try { _propCuller.dispose(); window.__ph3d_propCuller = null; } catch (_) {}
       try { _buildingCuller.dispose(); window.__ph3d_buildingCuller = null; } catch (_) {}
       try { _unWardrobe(); if (_wdRaf) cancelAnimationFrame(_wdRaf); } catch (_) {}
@@ -2699,16 +2725,28 @@ try {
         /* While flying the avatar moves up to ~64 m/s. A follow rate of 8/s lets the camera trail ~8 m behind
            (the "lag"), so it follows much tighter in the air. */
         const _flyCam = jet.on && !walker.onGround;
-        if (gunOutNow() && !_flyCam) {
+        const _gunCam = gunOutNow() && !_flyCam;
+        /* aiming (AIM button) pulls the camera in and zooms; only while a gun is out on foot */
+        _adsK += (((_gunCam && walker.aiming) ? 1 : 0) - _adsK) * Math.min(1, dt * 11);
+        if (!_gunCam && walker.aiming) walker.aiming = false;
+        {
+          const cw = walkerWeapons.current, zt = 1 + _adsK * (cw === "sniper" ? 2.6 : cw === "bazooka" ? 1.15 : cw === "shotgun" ? 1.2 : 1.45);
+          if (Math.abs(camera.zoom - zt) > 0.003) { camera.zoom = zt; camera.updateProjectionMatrix(); }
+          const sc = (_adsK > 0.6 && cw === "sniper") ? "block" : "none";
+          if (_scopeEl.style.display !== sc) _scopeEl.style.display = sc;
+        }
+        if (_gunCam) {
           /* Over-the-shoulder aim camera: it looks ALONG the aim line, so the crosshair is never on the player */
           const pp = walker.pitch || 0, cpp = Math.cos(pp), spp = Math.sin(pp);
           const fx = Math.sin(walkCameraYaw) * cpp, fy = spp, fz = Math.cos(walkCameraYaw) * cpp;
           const rx = Math.cos(walkCameraYaw), rz = -Math.sin(walkCameraYaw);
-          /* Player locked on RIGHT of screen; larger lateral offset so body never covers crosshair */
+          /* Player locked on RIGHT of screen; larger lateral offset so body never covers crosshair.
+             Aiming only pulls the camera IN (more sideways angle), so the player stays off the crosshair. */
+          const bk = 2.85 - 0.75 * _adsK;
           _aimCamP.set(
-            walker.x - fx * 2.85 + rx * 1.25 * walkShoulder,
-            walker.y + 1.55 - fy * 2.85 + 0.22,
-            walker.z - fz * 2.85 + rz * 1.25 * walkShoulder);
+            walker.x - fx * bk + rx * 1.25 * walkShoulder,
+            walker.y + 1.55 - fy * bk + 0.22,
+            walker.z - fz * bk + rz * 1.25 * walkShoulder);
           const gh = sampleTerrainMeshHeight(_aimCamP.x, _aimCamP.z) + 0.45;
           if (_aimCamP.y < gh) _aimCamP.y = gh;
           camera.position.lerp(_aimCamP, Math.min(1, dt * 16));
@@ -2721,6 +2759,8 @@ try {
 
         if (hudEl) hudEl.textContent = Math.round(horizSpeed * 3.6) + " km/h";
       }
+
+      if (mode !== "walk" && (_adsK > 0 || camera.zoom !== 1)) { _adsK = 0; walker.aiming = false; camera.zoom = 1; camera.updateProjectionMatrix(); _scopeEl.style.display = "none"; }
 
       let planeBest = null;
       let planeBd = 22 * 22;

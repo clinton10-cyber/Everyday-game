@@ -870,7 +870,7 @@ export class Weapons {
   }
 
   _syncCrosshair() {
-    const scoped = this.controls && this.controls.aiming && (this.current === "sniper" || this.current === "shotgun");
+    const scoped = this.controls && this.controls.aiming && (this.current === "sniper" || (this.current === "shotgun" && !this.controls.noShotgunScope));
     setCrosshairVisible(["pistol", "sniper", "rifle", "smg", "shotgun", "lmg", "bazooka"].includes(this.current) && !scoped);
   }
 
