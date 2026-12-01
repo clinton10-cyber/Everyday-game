@@ -2068,6 +2068,7 @@ _updateCamera(dt, snap) {
 }
 
   dispose() {
+    try { document.body.classList.remove("gun-out"); } catch (e) {}   /* never leave the compact gun HUD behind (it hid the city buttons) */
     try { this._speedFx && this._speedFx.dispose(); } catch (e) {}
     this._releaseSeat();
     this._disposed = true;
