@@ -103,16 +103,6 @@ export function buildCybertruck3D(bodyColor="#c4c9d2",rimColor="#9aa0a8"){
   for(const z of [FA,RA])for(const s of [-1,1]){
     const w=wh();w.position.set(s*(HW-.02),WR,z);truck.add(w);wheels.push(w);   /* track out to the body side so the round tyre is seen, not buried in the hull */
   }
-  const fs=new THREE.Shape();
-  /* rounded arch cladding (round top, straight skirt) instead of a trapezoid slab */
-  fs.moveTo(-.68,-.42);fs.lineTo(.68,-.42);fs.lineTo(.68,.09);fs.absarc(0,.09,.68,0,Math.PI,false);fs.lineTo(-.68,-.42);
-  const hh=new THREE.Path();hh.absarc(0,.09,.53,0,Math.PI*2,true);fs.holes.push(hh);
-  const fg=new THREE.ExtrudeGeometry(fs,{depth:.14,bevelEnabled:false});
-  fg.translate(0,0,-.07);fg.rotateY(-Math.PI/2);
-  for(const z of [FA,RA])for(const s of [-1,1]){
-    const f=new THREE.Mesh(fg,flare);
-    f.position.set(s*(HW+.035),WR,z);truck.add(f);
-  }
   const ip=new THREE.MeshStandardMaterial({color:0x1c1e24,roughness:.85,metalness:.15});
   const seat=new THREE.MeshStandardMaterial({color:0xd6d8dc,roughness:.85});
   const bez=new THREE.MeshStandardMaterial({color:0x0a0b0d,roughness:.4,metalness:.5});
