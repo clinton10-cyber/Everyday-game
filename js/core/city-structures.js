@@ -22,6 +22,7 @@ import { Economy } from "./economy.js";
 import { terrainHeight } from "./scenery.js";
 
 const TAU = Math.PI * 2;
+const SHOW_LABELS = false;   /* floating name + distance text above each structure */
 const sstep = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const fract = (v) => v - Math.floor(v);
@@ -221,7 +222,7 @@ export const Structures = {
       } catch (e) { console.warn("[structures]", id, e); }
     }
     for (const s of S.list) {
-      if (s.label) { S.ctx.scene.add(s.label); S.objs.push(s.label); }
+      if (s.label && SHOW_LABELS) { S.ctx.scene.add(s.label); S.objs.push(s.label); }
     }
     window.__ph3d_structures = S.list.map((s) => ({ id: s.id, x: Math.round(s.x), z: Math.round(s.z) }));
     console.log("[structures] placed", JSON.stringify(window.__ph3d_structures));
@@ -250,7 +251,7 @@ export const Structures = {
 
     /* labels */
     S.labelT -= dt;
-    if (S.labelT <= 0) {
+    if (SHOW_LABELS && S.labelT <= 0) {
       S.labelT = 0.5;
       for (const s of S.list) if (s.label) {
         drawLabel(s.label, s.near);
