@@ -19,6 +19,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { Economy } from "./economy.js";
+import { terrainHeight } from "./scenery.js";
 
 const TAU = Math.PI * 2;
 const sstep = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
@@ -93,6 +94,7 @@ function dSeg(px, pz, ax, az, bx, bz) {
   return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
 }
 function clearAt(ctx, x, z, R, roadPad) {
+  if (terrainHeight(x, z) > 0.05 || terrainHeight(x + R, z) > 0.05 || terrainHeight(x - R, z) > 0.05 || terrainHeight(x, z + R) > 0.05 || terrainHeight(x, z - R) > 0.05) return false;
   for (const b of ctx.aabbs) {
     const dx = Math.max(Math.abs(x - b.x) - b.hx, 0), dz = Math.max(Math.abs(z - b.z) - b.hz, 0);
     if (dx * dx + dz * dz < R * R) return false;

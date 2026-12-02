@@ -32,6 +32,7 @@ import { Limp } from "../characters/limp.js";
 import { LocationMarkers } from "../core/location-markers.js";
 import { WorldObjects } from "../core/world-objects.js";
 import { Structures } from "../core/city-structures.js";
+import { Scenery, terrainHeight as sceneryHeight } from "../core/scenery.js";
 import { buildPHWorld } from "../world/phworld.js";
 import { addNightGlow } from "../core/night-glow.js";
 import { NPCs } from "../core/npcs.js";
@@ -94,7 +95,7 @@ const TAU = Math.PI * 2;
 function getTerrainHeight(x, z) {
   const maxDist = Math.max(Math.abs(x), Math.abs(z));
   if (maxDist > WORLD_OCEAN_EDGE) return -80;
-  return 0;
+  return sceneryHeight(x, z);
 }
 
 function sampleTerrainMeshHeight(wx, wz) {
@@ -366,8 +367,12 @@ async function _driveInner(params, router) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), landMat);
     m.rotation.x = -Math.PI / 2; m.position.set(cx, -0.02, cz); m.renderOrder = -2; m.frustumCulled = false; three.add(m);
   };
-  strip(-MID, 0, SPAN, R_OUT * 2); strip(MID, 0, SPAN, R_OUT * 2);
-  strip(0, -MID, R_IN * 2, SPAN);  strip(0, MID, R_IN * 2, SPAN);
+  let _hills = false;
+  try { _hills = Scenery.buildGround(three, { low: LOW }); } catch (e) { console.warn("[scenery] ground", e); }
+  if (!_hills) {
+    strip(-MID, 0, SPAN, R_OUT * 2); strip(MID, 0, SPAN, R_OUT * 2);
+    strip(0, -MID, R_IN * 2, SPAN);  strip(0, MID, R_IN * 2, SPAN);
+  }
   const farSea = new THREE.Mesh(new THREE.PlaneGeometry(7000, 7000), new THREE.MeshLambertMaterial({ color: 0x3a7090 }));
   farSea.rotation.x = -Math.PI / 2; farSea.position.y = -2.5; farSea.renderOrder = -3; farSea.frustumCulled = false;
   three.add(farSea);
@@ -1506,6 +1511,9 @@ const POLICE_MODEL_CORRECTION = -Math.PI / 2;
       toast: (m) => { try { window.__ph3d_phone && window.__ph3d_phone._toast(m); } catch (e) {} },
     });
   } catch (e) { console.warn("[drive] Structures:", e); }
+  try {
+    Scenery.buildProps({ scene: three, aabbs: worldAABBs, roads: city.roads, compounds, tier: TIER, potato: POTATO, exclude: window.__ph3d_structures || [] });
+  } catch (e) { console.warn("[drive] Scenery:", e); }
 
   const walkTalkBtn = document.createElement("button");
   walkTalkBtn.id = "ph3d-walk-talk";
@@ -2092,6 +2100,7 @@ const POLICE_MODEL_CORRECTION = -Math.PI / 2;
       try { walkerWeapons.dispose(); } catch (e) {}
       try { WorldObjects.clear(); } catch (e) {}
       try { Structures.dispose(); } catch (e) {}
+      try { Scenery.dispose(); } catch (e) {}
       try { LocationMarkers.clear(); } catch (e) {}
       try { NPCs.despawn(); } catch (e) {}
       try { NPC_Cars.despawn(); } catch (e) {}
@@ -2222,6 +2231,7 @@ try {
 
       try { WorldObjects.tick(dt, px, pz); } catch (e) {}
       try { Structures.update(dt, px, pz, mode); } catch (e) {}
+      try { Scenery.update(dt); } catch (e) {}
       try { LocationMarkers.tick(dt, camera, px, pz); } catch (e) {}
       try { NPCs.tick(dt, px, pz); } catch (e) {}
       try { NPC_Cars.tick(dt); } catch (e) {}
