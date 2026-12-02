@@ -70,16 +70,28 @@ export function buildCybertruck3D(bodyColor="#c4c9d2",rimColor="#9aa0a8"){
   rbar.position.set(0,.80,-2.855);truck.add(rbar);
   function wh(){
     const g=new THREE.Group();
-    const t=new THREE.Mesh(new THREE.CylinderGeometry(WR,WR,WW,20),tire);
+    /* round tyre: lathe profile with rounded shoulders and a slight sidewall bulge, 64 segments around */
+    const hw=WW/2, tp=[];
+    tp.push(new THREE.Vector2(WR*.60,-hw*.90));
+    tp.push(new THREE.Vector2(WR*.80,-hw*.98));
+    tp.push(new THREE.Vector2(WR*.93,-hw*.90));
+    tp.push(new THREE.Vector2(WR*.985,-hw*.62));
+    tp.push(new THREE.Vector2(WR,-hw*.30));
+    tp.push(new THREE.Vector2(WR,hw*.30));
+    tp.push(new THREE.Vector2(WR*.985,hw*.62));
+    tp.push(new THREE.Vector2(WR*.93,hw*.90));
+    tp.push(new THREE.Vector2(WR*.80,hw*.98));
+    tp.push(new THREE.Vector2(WR*.60,hw*.90));
+    const t=new THREE.Mesh(new THREE.LatheGeometry(tp,64),tire);
     t.rotation.z=Math.PI/2;g.add(t);
-    const r=new THREE.Mesh(new THREE.CylinderGeometry(WR*.66,WR*.66,WW+.01,18),rim);
+    const r=new THREE.Mesh(new THREE.CylinderGeometry(WR*.66,WR*.66,WW+.01,48),rim);
     r.rotation.z=Math.PI/2;g.add(r);
     const sgeo=new THREE.BoxGeometry(WW+.02,.055,WR*1.08);
     for(let i=0;i<6;i++){
       const sp=new THREE.Mesh(sgeo,new THREE.MeshStandardMaterial({color:0x2a2d33,roughness:.5,metalness:.7}));
       sp.rotation.x=(i/6)*Math.PI*2;sp.rotation.z=Math.PI/2;g.add(sp);
     }
-    const h=new THREE.Mesh(new THREE.CylinderGeometry(.13,.13,WW+.03,12),
+    const h=new THREE.Mesh(new THREE.CylinderGeometry(.13,.13,WW+.03,24),
       new THREE.MeshStandardMaterial({color:0x1a1c20,roughness:.4,metalness:.8}));
     h.rotation.z=Math.PI/2;g.add(h);
     return g;

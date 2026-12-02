@@ -361,7 +361,17 @@ export const NPC_Cars = {
       if (_sz.x > 0.5 && _sz.z > 1) { _hw = Math.min(_sz.x, _sz.z) * 0.5; _hl = Math.max(_sz.x, _sz.z) * 0.5; }
     } catch (e) {}
 
+    /* lowest point of the real model (wheels included) so every car model sits ON the road, never in it */
+    let _yFix = 0.02;
+    try {
+      mesh.updateMatrixWorld(true);
+      const _bb = new THREE.Box3().setFromObject(mesh);
+      const _minY = _bb.min.y - mesh.position.y;
+      if (isFinite(_minY) && Math.abs(_minY) > 0.01) _yFix = _clamp(-_minY, -0.3, 0.9) + 0.015;
+    } catch (e) {}
+
     const car = {
+      yFix: _yFix,
       halfW: _hw, halfL: _hl,
       id: "npccar_" + Math.random().toString(36).slice(2, 7),
       model: type.model,
@@ -463,15 +473,20 @@ export const NPC_Cars = {
         if (_skipCars) break;
         if (o === car) continue;
         if (o.dead && !(o.wreck && o.wreck.landed)) continue;      /* a wreck still in the air is no obstacle */
-        /* only cars going the same way hold us up: crossing traffic at a junction must not lock both cars forever */
-        if (!o.dead && Math.sin(o.mesh.rotation.y) * fx + Math.cos(o.mesh.rotation.y) * fz < 0.35) continue;
+        /* cars going the same way hold us up by their bumper. Crossing / merging cars: only ONE of the two yields
+           (the higher id), so the pair never locks, and it only brakes when its own box would hit theirs. */
+        if (!o.dead && Math.sin(o.mesh.rotation.y) * fx + Math.cos(o.mesh.rotation.y) * fz < 0.35) {
+          if (car.id > o.id && boxesOverlap(car.mesh.position.x + fx * 2.2, car.mesh.position.z + fz * 2.2, car.mesh.rotation.y, car.halfW + 0.35, car.halfL,
+                                            o.mesh.position.x, o.mesh.position.z, o.mesh.rotation.y, (o.halfW || CAR_HALF_W) + 0.35, o.halfL || CAR_HALF_L)) target = 0;
+          continue;
+        }
         const dx = o.mesh.position.x - car.mesh.position.x;
         const dz = o.mesh.position.z - car.mesh.position.z;
         const ahead = dx * fx + dz * fz;
         if (ahead <= 0 || ahead > 16) continue;
         const side = Math.abs(dx * fz - dz * fx);
         if (side > 2.6) continue;
-        const gap = Math.max(0, ahead - CAR_RADIUS * 1.6);
+        const gap = Math.max(0, ahead - ((car.halfL || CAR_HALF_L) + (o.halfL || CAR_HALF_L)) - 1.0);   /* real car lengths, 1 m of air between bumpers */
         target = Math.min(target, Math.max(0, o.speed * 0.9 + gap * 0.8));
       }
 
@@ -550,7 +565,7 @@ export const NPC_Cars = {
       dy = Math.atan2(Math.sin(dy), Math.cos(dy));
       car.mesh.rotation.y += dy * Math.min(1, dt * 12);
 
-      car.mesh.position.y = Math.sin(car.bob * 8) * 0.015 + 0.02;
+      car.mesh.position.y = (car.yFix != null ? car.yFix : 0.02) + Math.sin(car.bob * 8) * 0.012;
       if (car.speed > 3) this._runOverPeds(car);
 
       /* You can ram an NPC car. NPC cars never crash into each other,
@@ -603,7 +618,7 @@ export const NPC_Cars = {
         }
       }
     }
-    /* NPC cars pass through each other. Only the player can crash into one. */
+    /* NPC cars keep clear of each other by braking (see the following logic above); only the player crashes into one. */
   },
 
   /* ── Damage, wrecks and explosions ─────────────────────────────── */
