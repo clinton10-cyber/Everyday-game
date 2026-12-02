@@ -70,21 +70,24 @@ export function buildCybertruck3D(bodyColor="#c4c9d2",rimColor="#9aa0a8"){
   rbar.position.set(0,.80,-2.855);truck.add(rbar);
   function wh(){
     const g=new THREE.Group();
-    /* round tyre: lathe profile with rounded shoulders and a slight sidewall bulge, 64 segments around */
-    const hw=WW/2, tp=[];
-    tp.push(new THREE.Vector2(WR*.60,-hw*.90));
-    tp.push(new THREE.Vector2(WR*.80,-hw*.98));
-    tp.push(new THREE.Vector2(WR*.93,-hw*.90));
-    tp.push(new THREE.Vector2(WR*.985,-hw*.62));
-    tp.push(new THREE.Vector2(WR,-hw*.30));
-    tp.push(new THREE.Vector2(WR,hw*.30));
-    tp.push(new THREE.Vector2(WR*.985,hw*.62));
-    tp.push(new THREE.Vector2(WR*.93,hw*.90));
-    tp.push(new THREE.Vector2(WR*.80,hw*.98));
-    tp.push(new THREE.Vector2(WR*.60,hw*.90));
-    const t=new THREE.Mesh(new THREE.LatheGeometry(tp,64),tire);
+    /* round tyre: a rounded cross-section (curved tread, fat sidewall bulge, sidewalls that slope in to the bead,
+       no flat faces or square corners) spun 48 times around the axle. Profile runs bead -> sidewall -> tread -> sidewall -> bead. */
+    const hw=WW/2, EXP=2.5, NA=12;
+    const rc=WR*.80, ra=WR*.20;                      /* radial centre and half-height of the tread arc */
+    const sg=(v)=>v<0?-1:1;
+    const tp=[];
+    tp.push(new THREE.Vector2(WR*.60,-hw*.78));      /* bead (at the rim edge) */
+    tp.push(new THREE.Vector2(WR*.68,-hw*.90));
+    for(let i=0;i<=NA;i++){
+      const th=-Math.PI/2+Math.PI*i/NA;
+      const c=Math.cos(th), sn=Math.sin(th);
+      tp.push(new THREE.Vector2(rc+ra*Math.pow(Math.abs(c),2/EXP), hw*sg(sn)*Math.pow(Math.abs(sn),2/EXP)));
+    }
+    tp.push(new THREE.Vector2(WR*.68,hw*.90));
+    tp.push(new THREE.Vector2(WR*.60,hw*.78));
+    const t=new THREE.Mesh(new THREE.LatheGeometry(tp,48),tire);
     t.rotation.z=Math.PI/2;g.add(t);
-    const r=new THREE.Mesh(new THREE.CylinderGeometry(WR*.66,WR*.66,WW+.01,48),rim);
+    const r=new THREE.Mesh(new THREE.CylinderGeometry(WR*.66,WR*.66,WW*.80,48),rim);
     r.rotation.z=Math.PI/2;g.add(r);
     const sgeo=new THREE.BoxGeometry(WW+.02,.055,WR*1.08);
     for(let i=0;i<6;i++){
