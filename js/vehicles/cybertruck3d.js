@@ -101,11 +101,12 @@ export function buildCybertruck3D(bodyColor="#c4c9d2",rimColor="#9aa0a8"){
   }
   const wheels=[];
   for(const z of [FA,RA])for(const s of [-1,1]){
-    const w=wh();w.position.set(s*.855,WR,z);truck.add(w);wheels.push(w);
+    const w=wh();w.position.set(s*(HW-.02),WR,z);truck.add(w);wheels.push(w);   /* track out to the body side so the round tyre is seen, not buried in the hull */
   }
   const fs=new THREE.Shape();
-  fs.moveTo(-.68,-.42);fs.lineTo(.68,-.42);fs.lineTo(.55,.64);fs.lineTo(-.55,.64);fs.closePath();
-  const hh=new THREE.Path();hh.absarc(0,.09,.50,0,Math.PI*2,true);fs.holes.push(hh);
+  /* rounded arch cladding (round top, straight skirt) instead of a trapezoid slab */
+  fs.moveTo(-.68,-.42);fs.lineTo(.68,-.42);fs.lineTo(.68,.09);fs.absarc(0,.09,.68,0,Math.PI,false);fs.lineTo(-.68,-.42);
+  const hh=new THREE.Path();hh.absarc(0,.09,.53,0,Math.PI*2,true);fs.holes.push(hh);
   const fg=new THREE.ExtrudeGeometry(fs,{depth:.14,bevelEnabled:false});
   fg.translate(0,0,-.07);fg.rotateY(-Math.PI/2);
   for(const z of [FA,RA])for(const s of [-1,1]){
