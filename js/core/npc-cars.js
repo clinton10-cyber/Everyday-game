@@ -220,6 +220,19 @@ function buildCarMesh(model, body, rim) {
   return buildTrafficCar(model, body, rim);   /* real models from /vehicles */
 }
 
+/* stipple (dither) fade: the fragment is dropped where a screen pattern is above uFade, so a car can fade in and out
+   without touching opacity / transparency (which the glass, lights and dents already use). One uniform per car. */
+function patchFade(m, U) {
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uFade = U;
+    sh.fragmentShader = "uniform float uFade;\n" + sh.fragmentShader.replace("void main() {",
+      "void main() {\n  if (uFade < 0.999) { float _d = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (_d > uFade) discard; }\n");
+  };
+  m.customProgramCacheKey = () => "npcfade";
+  m.needsUpdate = true;
+}
+const STREAM_FAR = 330, STREAM_NEAR_MIN = 110, STREAM_NEAR_MAX = 230, STREAM_FADE = 1.1;
+
 /* ── module state ─────────────────────────────────────────────── */
 let _scene = null;
 let _aabbs = [];
@@ -285,9 +298,20 @@ export const NPC_Cars = {
 
   /* place a car on a random road at a spot that is clear of buildings
      and other cars. Returns { edge, fwd, s } or null. */
-  _findSlot(minGap, nearPlayer) {
-    for (let attempt = 0; attempt < 12; attempt++) {
-      const edge = this._randomEdge();
+  _findSlot(minGap, nearPlayer, dMin, dMax) {
+    /* near the player: only roads that pass within range of them (the city is large, random roads are mostly too far) */
+    let pool = null;
+    if (nearPlayer) {
+      pool = [];
+      const reach = (dMax || 220) + 10;
+      for (const e of _edges) {
+        const m = carPose({ edge: e, fwd: true, s: e.len / 2 }, 0);
+        if (Math.hypot(m.x - nearPlayer.x, m.z - nearPlayer.z) < reach + e.len / 2) pool.push(e);
+      }
+      if (!pool.length) pool = null;
+    }
+    for (let attempt = 0; attempt < (nearPlayer ? 70 : 12); attempt++) {
+      const edge = pool ? pool[Math.floor(Math.random() * pool.length)] : this._randomEdge();
       const fwd = Math.random() < 0.5;
       const s = 6 + Math.random() * Math.max(1, edge.len - 12);
       const bias = (Math.random() - 0.5) * 2.0;  /* spread across wider carriageway */
@@ -302,7 +326,7 @@ export const NPC_Cars = {
       if (!ok) continue;
       if (nearPlayer) {
         const d = Math.hypot(p.x - nearPlayer.x, p.z - nearPlayer.z);
-        if (d < 100 || d > 220) continue;
+        if (d < (dMin || 100) || d > (dMax || 220)) continue;
       }
       return { edge, fwd, s, bias };
     }
@@ -313,8 +337,11 @@ export const NPC_Cars = {
     const type  = CAR_TYPES[Math.floor(Math.random() * CAR_TYPES.length)];
     const color = CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)];
 
-    const slot = this._findSlot(22, null);
+    const _pl = _getPlayerState();
+    const _hasPl = _pl && isFinite(_pl.x) && isFinite(_pl.z);
+    const slot = (_hasPl && this._findSlot(22, _pl, 25, 280)) || this._findSlot(22, null);
     if (!slot) return false;
+    const fadeU = { value: 1 };
 
     let mesh;
     try { mesh = buildCarMesh(type.model, color, "#8d9298"); }
@@ -342,7 +369,8 @@ export const NPC_Cars = {
         const merged = safeMerge(geos);
         geos.forEach((g) => g.dispose());
         if (!merged) continue;
-        const mm = new THREE.Mesh(merged, mat);
+        const own = mat.clone(); patchFade(own, fadeU);
+        const mm = new THREE.Mesh(merged, own);
         mm.frustumCulled = true;
         mm.castShadow = false;
         mm.receiveShadow = false;
@@ -394,7 +422,10 @@ export const NPC_Cars = {
     this._place(car);
     mesh.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
     _scene.add(mesh);
+    car._fade = fadeU; car._fadeDir = 0; car._ghost = false;
+    const _before = new Set(mesh.children);
     try { car._lights = addCarLights(mesh); } catch (e) { car._lights = null; }
+    car._lightObjs = mesh.children.filter((c) => !_before.has(c));
     this.list.push(car);
     return true;
   },
@@ -431,6 +462,33 @@ export const NPC_Cars = {
     return false;
   },
 
+  /* Cars exist around the player: one that is left far behind fades out, then is put on a road 110-230 m from the
+     player and fades back in, so there is always traffic to see and to follow, never an empty street. */
+  _streamCar(car, dt, player) {
+    const U = car._fade; if (!U) return;
+    if (car._fadeDir === 1) { U.value = Math.min(1, U.value + dt / STREAM_FADE); if (U.value >= 1) car._fadeDir = 0; }
+    else if (car._fadeDir === -1) {
+      U.value = Math.max(0, U.value - dt / STREAM_FADE);
+      if (U.value <= 0) { car._ghost = true; car._fadeDir = 0; car.mesh.visible = false; car._respawnT = 0; }
+    }
+    if (car._lightObjs) { const v = U.value > 0.97 && !car._ghost; for (const o of car._lightObjs) o.visible = v; }
+    if (car._ghost) {
+      car._respawnT -= dt; if (car._respawnT > 0 || !player) return;
+      car._respawnT = 0.4;
+      const slot = this._findSlot(22, player, STREAM_NEAR_MIN, STREAM_NEAR_MAX);
+      if (!slot) return;
+      car.edge = slot.edge; car.fwd = slot.fwd; car.s = slot.s; car.laneBias = slot.bias; car.lane = laneOffsetFor(slot.edge, slot.bias);
+      this._place(car);
+      car.hp = car.maxHp; car.blocked = 0; car.hitCd = 0; car._idle = 0;
+      car._ghost = false; car.mesh.visible = true; car._fadeDir = 1; U.value = 0;
+      return;
+    }
+    if (player && car._fadeDir === 0 && U.value >= 1) {
+      const dx = car.mesh.position.x - player.x, dz = car.mesh.position.z - player.z;
+      if (dx * dx + dz * dz > STREAM_FAR * STREAM_FAR) car._fadeDir = -1;
+    }
+  },
+
   tick(dt) {
     if (!this.list.length) return;
     dt = Math.min(dt, 0.1);
@@ -439,6 +497,8 @@ export const NPC_Cars = {
     /* ── advance every car along its road ──────────────────── */
     for (const car of this.list.slice()) {
       if (car.dead) { this._tickWreck(car, dt); continue; }
+      this._streamCar(car, dt, player);
+      if (car._ghost) continue;
       car.hitCd = Math.max(0, car.hitCd - dt);
       car._cc = Math.max(0, (car._cc || 0) - dt);
       car.bob += dt;
@@ -471,7 +531,7 @@ export const NPC_Cars = {
       const _skipCars = car._idle > 5;
       for (const o of this.list) {
         if (_skipCars) break;
-        if (o === car) continue;
+        if (o === car || o._ghost) continue;
         if (o.dead && !(o.wreck && o.wreck.landed)) continue;      /* a wreck still in the air is no obstacle */
         /* cars going the same way hold us up by their bumper. Crossing / merging cars: only ONE of the two yields
            (the higher id), so the pair never locks, and it only brakes when its own box would hit theirs. */
