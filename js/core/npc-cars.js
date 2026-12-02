@@ -133,26 +133,32 @@ function carPose(car, lat) {
   const s = car.fwd ? car.s : e.len - car.s;
   const p = edgePoint(e, s);
   const sg = car.fwd ? 1 : -1;
-  const tx = p.tx * sg, tz = p.tz * sg;          /* direction of travel */
+  /* heading = direction between two points a few metres either side, not the raw segment tangent: kinks at road
+     vertices (and the sideways lane offset that hangs off them) become gentle bends instead of jolts */
+  const px_ = p.x, pz_ = p.z; let stx = p.tx, stz = p.tz;
+  const aS = Math.max(0, s - 3), bS = Math.min(e.len, s + 3);
+  if (bS - aS > 1.5) {
+    const a = edgePoint(e, aS), ax = a.x, az = a.z, b = edgePoint(e, bS);
+    const dx = b.x - ax, dz = b.z - az, dl = Math.hypot(dx, dz);
+    if (dl > 0.5) { stx = dx / dl; stz = dz / dl; }
+  }
+  _out.x = px_; _out.z = pz_;
+  const tx = stx * sg, tz = stz * sg;            /* direction of travel */
   /* right-hand side of travel direction (three.js, +Z nose, +Y up) = (-tz, tx) */
-  _out.x = p.x - tz * lat;
-  _out.z = p.z + tx * lat;
+  _out.x = px_ - tz * lat;
+  _out.z = pz_ + tx * lat;
   _out.tx = tx; _out.tz = tz;
   return _out;
 }
 
 function laneOffsetFor(edge, bias) { return Math.min(edge.w * 0.28, 5.8) + bias; }
 
-/* pick the road a car continues onto at the end of its current one */
-function chooseNext(car) {
+/* pick (but do not take yet) the road a car continues onto at the end of its current one */
+function pickNext(car) {
   const key = car.fwd ? car.edge.kb : car.edge.ka;
   const opts = (_nodes.get(key) || []).filter(o => o.edge !== car.edge);
-  if (!opts.length) {                      /* dead end → turn around */
-    car.fwd = !car.fwd; car.s = 0;
-    return;
-  }
-  /* prefer roads that keep roughly straight, but allow turns */
-  const cur = carPose(car, 0);
+  if (!opts.length) return { edge: car.edge, fwd: !car.fwd };          /* dead end -> turn around */
+  const cur = carPose({ edge: car.edge, fwd: car.fwd, s: car.edge.len }, 0);
   const ctx = cur.tx, ctz = cur.tz;
   let total = 0;
   const weighted = opts.map(o => {
@@ -166,10 +172,48 @@ function chooseNext(car) {
   });
   let r = Math.random() * total, pick = weighted[0];
   for (const w of weighted) { r -= w.w; if (r <= 0) { pick = w; break; } }
-  car.edge = pick.o.edge;
-  car.fwd = pick.o.end === 0;
-  car.s = 0;
-  car.lane = laneOffsetFor(car.edge, car.laneBias);
+  return { edge: pick.o.edge, fwd: pick.o.end === 0 };
+}
+/* cos of the angle between the way the car points at the end of its road and the way the next road starts */
+function turnCos(car, nx) {
+  const c = carPose({ edge: car.edge, fwd: car.fwd, s: car.edge.len }, 0), ctx = c.tx, ctz = c.tz;
+  const q = carPose({ edge: nx.edge, fwd: nx.fwd, s: 0 }, 0);
+  return nx.edge === car.edge ? -1 : ctx * q.tx + ctz * q.tz;
+}
+/* a safe cornering speed for a turn of this sharpness */
+function turnSpeed(cos) { return cos < -0.5 ? 3.2 : cos < 0.3 ? 4.2 : cos < 0.8 ? 6 : cos < 0.985 ? 9 : 99; }
+
+/* a smooth curve (cubic Bezier) from where the car is now into its lane on the new road, so the car steers round
+   the corner with its nose along the curve instead of sliding sideways towards the new lane */
+function startTurn(car, f, lane) {
+  const entryS = Math.min(car.edge.len * 0.45, 5);
+  const q = carPose({ edge: car.edge, fwd: car.fwd, s: entryS }, lane);
+  const qx = q.x, qz = q.z, qtx = q.tx, qtz = q.tz;
+  const cos = f.tx * qtx + f.tz * qtz, dist = Math.hypot(qx - f.x, qz - f.z);
+  if (cos > 0.985 && dist < 2.5) return;                              /* effectively straight on: ordinary lane easing */
+  const k = Math.max(3, dist * (cos < -0.5 ? 0.9 : 0.55));
+  const P = [[f.x, f.z], [f.x + f.tx * k, f.z + f.tz * k], [qx - qtx * k, qz - qtz * k], [qx, qz]];
+  const N = 16, tab = [0]; let lx = P[0][0], lz = P[0][1];
+  for (let i = 1; i <= N; i++) { const t = i / N, u = 1 - t, x = u*u*u*P[0][0] + 3*u*u*t*P[1][0] + 3*u*t*t*P[2][0] + t*t*t*P[3][0], z = u*u*u*P[0][1] + 3*u*u*t*P[1][1] + 3*u*t*t*P[2][1] + t*t*t*P[3][1]; tab.push(tab[i - 1] + Math.hypot(x - lx, z - lz)); lx = x; lz = z; }
+  car.turn = { P, tab, N, len: tab[N], d: 0, entryS, lane };
+  car.turnV = turnSpeed(cos);
+}
+function turnPose(T) {
+  const tab = T.tab, N = T.N; let i = 1;
+  while (i < N && tab[i] < T.d) i++;
+  const seg = (tab[i] - tab[i - 1]) || 1, t = Math.min(1, (i - 1 + (T.d - tab[i - 1]) / seg) / N), u = 1 - t, P = T.P;
+  _out.x = u*u*u*P[0][0] + 3*u*u*t*P[1][0] + 3*u*t*t*P[2][0] + t*t*t*P[3][0];
+  _out.z = u*u*u*P[0][1] + 3*u*u*t*P[1][1] + 3*u*t*t*P[2][1] + t*t*t*P[3][1];
+  let dx = 3*u*u*(P[1][0]-P[0][0]) + 6*u*t*(P[2][0]-P[1][0]) + 3*t*t*(P[3][0]-P[2][0]);
+  let dz = 3*u*u*(P[1][1]-P[0][1]) + 6*u*t*(P[2][1]-P[1][1]) + 3*t*t*(P[3][1]-P[2][1]);
+  const dl = Math.hypot(dx, dz) || 1; _out.tx = dx / dl; _out.tz = dz / dl;
+  return _out;
+}
+function chooseNext(car) {
+  const c = carPose(car, car.lane), f = { x: c.x, z: c.z, tx: c.tx, tz: c.tz };    /* where the car is, at the end of the old road */
+  const nx = car.next || pickNext(car); car.next = null;
+  car.edge = nx.edge; car.fwd = nx.fwd; car.s = 0;
+  startTurn(car, f, laneOffsetFor(car.edge, car.laneBias));
 }
 
 function buildCarMesh(model, body, rim) {
@@ -347,6 +391,7 @@ export const NPC_Cars = {
 
   /* snap a car straight onto its road position + heading */
   _place(car) {
+    car.turn = null; car.next = null;
     const p = carPose(car, car.lane);
     car.mesh.position.set(p.x, 0.02, p.z);
     car.mesh.rotation.y = Math.atan2(p.tx, p.tz);
@@ -395,11 +440,14 @@ export const NPC_Cars = {
       /* target speed: slow into junctions, keep distance to the car ahead */
       let target = car.baseSpeed;
       const toEnd = car.edge.len - car.s;
-      if (toEnd < 14) target *= 0.55 + 0.45 * (toEnd / 14);
+      if (!car.turn && !car.next && toEnd < 28) { car.next = pickNext(car); car.nextCos = turnCos(car, car.next); }
+      const tv = car.turn ? car.turnV : (car.next ? turnSpeed(car.nextCos) : 99);
+      if (tv < 99) target = Math.min(target, Math.sqrt(tv * tv + 8 * (car.turn ? 0 : Math.max(0, toEnd - 2))));   /* brake for the corner */
+      else if (toEnd < 14) target *= 0.55 + 0.45 * (toEnd / 14);
       if (car.s < 8) target = Math.min(target, car.baseSpeed * (0.6 + 0.05 * car.s));
 
       const cur = carPose(car, car.lane);
-      const fx = cur.tx, fz = cur.tz;
+      const fx = car.turn ? Math.sin(car.mesh.rotation.y) : cur.tx, fz = car.turn ? Math.cos(car.mesh.rotation.y) : cur.tz;
       /* pedestrian crossing with the green man on: cars ahead of it stop short of the stripes */
       if (this.holdZones && this.holdZones.length) {
         for (const z of this.holdZones) {
@@ -408,9 +456,15 @@ export const NPC_Cars = {
           if (zd < z.r && zd > 6.5 && zx * fx + zz * fz > 0) { target = 0; break; }
         }
       }
+      /* gridlock breaker: a car that has sat still for 5 s ignores other cars until it is moving again */
+      car._idle = car.speed < 0.2 ? (car._idle || 0) + dt : (car.speed > 1.5 ? 0 : car._idle || 0);
+      const _skipCars = car._idle > 5;
       for (const o of this.list) {
+        if (_skipCars) break;
         if (o === car) continue;
         if (o.dead && !(o.wreck && o.wreck.landed)) continue;      /* a wreck still in the air is no obstacle */
+        /* only cars going the same way hold us up: crossing traffic at a junction must not lock both cars forever */
+        if (!o.dead && Math.sin(o.mesh.rotation.y) * fx + Math.cos(o.mesh.rotation.y) * fz < 0.35) continue;
         const dx = o.mesh.position.x - car.mesh.position.x;
         const dz = o.mesh.position.z - car.mesh.position.z;
         const ahead = dx * fx + dz * fz;
@@ -442,22 +496,28 @@ export const NPC_Cars = {
       car.speed += Math.sign(target - car.speed) * Math.min(Math.abs(target - car.speed), accel * dt);
 
       /* building in the way of the next few metres? wait; if stuck, relocate */
-      const probe = carPose({ edge: car.edge, fwd: car.fwd, s: Math.min(car.edge.len, car.s + 4) }, car.lane);
-      if (this._insideAABB(probe.x, probe.z, _aabbs, 1.2)) {
+      const probe = car.turn ? null : carPose({ edge: car.edge, fwd: car.fwd, s: Math.min(car.edge.len, car.s + 4) }, car.lane);
+      if (probe && this._insideAABB(probe.x, probe.z, _aabbs, 1.2)) {
         car.blocked += dt;
         car.speed = 0;
         if (car.blocked > 4) {
           const slot = this._findSlot(15, player);
-          if (slot) { car.edge = slot.edge; car.fwd = slot.fwd; car.s = slot.s; car.laneBias = slot.bias; car.lane = laneOffsetFor(slot.edge, slot.bias); this._place(car); }
+          if (slot) { car.edge = slot.edge; car.fwd = slot.fwd; car.s = slot.s; car.laneBias = slot.bias; car.lane = laneOffsetFor(slot.edge, slot.bias); car.turn = null; car.next = null; this._place(car); }
           car.blocked = 0;
         }
       } else {
         car.blocked = 0;
-        car.s += car.speed * dt;
-        if (car.s >= car.edge.len) {
-          const over = car.s - car.edge.len;
-          chooseNext(car);
-          car.s = Math.min(over, car.edge.len);
+        if (car.turn) {
+          car.turn.d += car.speed * dt;                       /* following the corner curve */
+          if (car.turn.d >= car.turn.len) { car.s = Math.min(car.turn.entryS + (car.turn.d - car.turn.len), car.edge.len); car.lane = car.turn.lane; car.turn = null; }
+        } else {
+          car.s += car.speed * dt;
+          if (car.s >= car.edge.len) {
+            const over = car.s - car.edge.len;
+            chooseNext(car);
+            if (!car.turn) car.s = Math.min(over, car.edge.len);
+            else car.turn.d = over;
+          }
         }
       }
 
@@ -465,7 +525,7 @@ export const NPC_Cars = {
       const wantLane = laneOffsetFor(car.edge, car.laneBias);
       car.lane += (wantLane - car.lane) * Math.min(1, dt * 2);
 
-      const p = carPose(car, car.lane);
+      const p = car.turn ? turnPose(car.turn) : carPose(car, car.lane);
       const px0 = car.mesh.position.x;
       const pz0 = car.mesh.position.z;
       /* glide onto the lane point, but never faster than a car can really
@@ -475,7 +535,8 @@ export const NPC_Cars = {
       const maxMove = (car.speed * 1.5 + 2.5) * dt;
       const want = Math.min(el, Math.max(el * Math.min(1, dt * 8), 0));
       const mv = Math.min(maxMove, want > 0 ? Math.max(want, Math.min(el, car.speed * dt * 1.2)) : 0);
-      if (el > 1e-6) {
+      if (el < 4) { car.mesh.position.x = p.x; car.mesh.position.z = p.z; }       /* continuous path: sit exactly on it */
+      else if (el > 1e-6) {                                                         /* a jump (relocation etc.): glide */
         car.mesh.position.x += ex / el * mv;
         car.mesh.position.z += ez / el * mv;
       }
@@ -484,10 +545,10 @@ export const NPC_Cars = {
 
       /* face the way the car is really travelling (road tangent when slow) */
       const vmag = Math.hypot(car.vx, car.vz);
-      const targetYaw = vmag > 2.0 ? Math.atan2(car.vx, car.vz) : Math.atan2(p.tx, p.tz);
+      const targetYaw = Math.atan2(p.tx, p.tz);          /* nose along the road / corner curve */
       let dy = targetYaw - car.mesh.rotation.y;
       dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-      car.mesh.rotation.y += dy * Math.min(1, dt * 7);
+      car.mesh.rotation.y += dy * Math.min(1, dt * 12);
 
       car.mesh.position.y = Math.sin(car.bob * 8) * 0.015 + 0.02;
       if (car.speed > 3) this._runOverPeds(car);
