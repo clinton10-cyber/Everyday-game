@@ -1872,7 +1872,7 @@ const POLICE_MODEL_CORRECTION = -Math.PI / 2;
   let _adsK = 0;                                   /* 0..1 aim blend (AIM button) */
   const _scopeEl = document.createElement("div");  /* sniper scope: dark vignette + thin cross, shown while aimed with a sniper */
   _scopeEl.id = "ph3d-scope";
-  _scopeEl.style.cssText = "position:fixed;inset:0;z-index:27;pointer-events:none;display:none;" +
+  _scopeEl.style.cssText = "position:fixed;inset:0;z-index:20;pointer-events:none;display:none;" +
     "background:radial-gradient(circle at 50% 50%,rgba(0,0,0,0) 0,rgba(0,0,0,0) 27vmin,rgba(0,0,0,.94) 28.5vmin);";
   _scopeEl.innerHTML = '<div style="position:absolute;left:50%;top:calc(50% - 28vmin);width:1px;height:56vmin;background:rgba(255,255,255,.55)"></div>' +
     '<div style="position:absolute;top:50%;left:calc(50% - 28vmin);height:1px;width:56vmin;background:rgba(255,255,255,.55)"></div>' +
@@ -2747,6 +2747,15 @@ try {
           if (Math.abs(camera.zoom - zt) > 0.003) { camera.zoom = zt; camera.updateProjectionMatrix(); }
           const sc = (_adsK > 0.6 && cw === "sniper") ? "block" : "none";
           if (_scopeEl.style.display !== sc) _scopeEl.style.display = sc;
+          /* Keep shoot / aim buttons above the scope vignette while sniping */
+          if (sc === "block") {
+            try {
+              const fire = document.getElementById("ph3d-walk-attack") || document.getElementById("ph3d-fire");
+              const aim = document.getElementById("ph3d-aim-btn");
+              if (fire) { fire.style.zIndex = "40"; fire.style.visibility = "visible"; fire.style.opacity = "1"; if (fire.style.display === "none") fire.style.display = "block"; }
+              if (aim) { aim.style.zIndex = "40"; aim.style.visibility = "visible"; aim.style.opacity = "1"; }
+            } catch (e) {}
+          }
         }
         if (_gunCam) {
           /* Over-the-shoulder aim camera: it looks ALONG the aim line, so the crosshair is never on the player */
