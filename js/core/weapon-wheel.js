@@ -14,16 +14,16 @@
 
 /* clockwise from the top */
 const RING = [
-  ["pistol",  "PISTOL",  "\uD83D\uDD2B"],
-  ["smg",     "SMG",     "\u26A1"],
-  ["rifle",   "RIFLE",   "\uD83E\uDE96"],
-  ["shotgun", "SHOTGUN", "\uD83D\uDCA5"],
-  ["lmg",     "LMG",     "\uD83D\uDD25"],
-  ["sniper",  "SNIPER",  "\uD83C\uDFAF"],
-  ["bazooka", "BAZOOKA", "\uD83D\uDE80"],
-  ["knife",   "KNIFE",   "\uD83D\uDD2A"],
+  ["pistol",  "PISTOL",  "pistol"],
+  ["smg",     "SMG",     "smg"],
+  ["rifle",   "RIFLE",   "rifle"],
+  ["shotgun", "SHOTGUN", "shotgun"],
+  ["lmg",     "LMG",     "lmg"],
+  ["sniper",  "SNIPER",  "sniper"],
+  ["bazooka", "BAZOOKA", "bazooka"],
+  ["knife",   "KNIFE",   "knife"],
 ];
-const HUB = ["fists", "HOLSTER", "\uD83D\uDC4A"];
+const HUB = ["fists", "HOLSTER", "fists"];
 
 let W = null;          /* open wheel state */
 
@@ -81,17 +81,24 @@ export const WeaponWheel = {
     const cur = currentId(weapons);
     const items = [];
     const place = (def, x, y, size, isHub) => {
-      const [id, label, glyph] = def;
+      const [id, label, icon] = def;
       const b = mk("button", {
         position: "absolute", left: (D / 2 + x) + "px", top: (D / 2 + y) + "px", width: size + "px", height: size + "px",
         transform: "translate(-50%,-50%) scale(1)", borderRadius: "50%", cursor: "pointer", padding: "0",
-        display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "1px",
+        display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "3px",
         background: "rgba(10,20,34,.94)", color: "#eaf6ff", border: "2px solid rgba(255,255,255,.18)",
         boxShadow: "0 8px 22px rgba(0,0,0,.5)", transition: "transform .12s, border-color .12s, box-shadow .12s, background .12s",
         touchAction: "manipulation", font: "800 " + Math.round(size * 0.15) + "px Inter,system-ui,sans-serif", letterSpacing: ".08em",
       });
       b.type = "button"; b.dataset.id = id;
-      b.appendChild(mk("span", { fontSize: Math.round(size * (isHub ? 0.36 : 0.40)) + "px", lineHeight: "1" }, glyph));
+      const ico = mk("span", {
+        width: Math.round(size * (isHub ? 0.38 : 0.42)) + "px",
+        height: Math.round(size * (isHub ? 0.38 : 0.42)) + "px",
+        backgroundColor: "currentColor",
+        webkitMask: "var(--i-" + icon + ") center / contain no-repeat",
+        mask: "var(--i-" + icon + ") center / contain no-repeat",
+      });
+      b.appendChild(ico);
       b.appendChild(mk("span", { fontSize: Math.max(8, Math.round(size * 0.145)) + "px", opacity: ".92" }, label));
       b.addEventListener("pointerdown", (e) => { e.stopPropagation(); });
       b.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); pick(id); });
