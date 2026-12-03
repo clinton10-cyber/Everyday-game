@@ -720,7 +720,7 @@ const POLICE_MODEL_CORRECTION = -Math.PI / 2;
     return !!(walkerWeapons && walkerWeapons.isArmed() &&
       ["pistol", "sniper", "rifle", "smg", "shotgun", "lmg", "bazooka"].includes(walkerWeapons.current));
   }
-  let walkShoulder = -1;                /* locked: player always on RIGHT of crosshair (-1). B no longer flips. */
+  let walkShoulder = 1;                 /* locked: player always on RIGHT of crosshair (-1). B no longer flips. */
   /* ray vs. a vertical cylinder (a person): distance t, or -1 */
   function rayVertCyl(ox, oy, oz, dx, dy, dz, cx, cz, r, y0, y1, maxT) {
     const px = ox - cx, pz = oz - cz, a = dx * dx + dz * dz;
