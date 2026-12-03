@@ -39,6 +39,7 @@
    ════════════════════════════════════════════════════════════════ */
 
 import { LANDMARKS } from "../data/landmarks.js";
+import { Economy } from "./economy.js";
 
 /* ──────────────────────────────────────────────────────────────
    0. CONSTANTS
@@ -101,6 +102,36 @@ const PLACES = LANDMARKS.map((lm, i) => {
   const p = compoundPos(lm, i);
   return { lm, id: lm.id, x: p.x, z: p.z, side: p.side, color: LM_COLOR[lm.id] || "#d0d6dc" };
 });
+
+
+function travelFare(pl) {
+  /* Pay to go anywhere from the city — distance-based taxi/travel fare. */
+  const me = playerPos();
+  let dist = 120;
+  try {
+    if (me && me.known) dist = Math.hypot(pl.x - me.x, pl.z - me.z);
+  } catch (e) {}
+  const base = (pl.lm && pl.lm.kind === "parent") ? 1200 : 600;
+  return Math.min(25000, Math.max(base, Math.round(base + dist * 15)));
+}
+function travelToast(msg) {
+  try { if (window.__ph3d_phone && window.__ph3d_phone._toast) window.__ph3d_phone._toast(msg); } catch (e) {}
+  try { if (window.__ph3d_toast) window.__ph3d_toast(msg); } catch (e) {}
+}
+function payTravel(pl) {
+  const fare = travelFare(pl);
+  if ((Economy.balance || 0) < fare) {
+    travelToast("Not enough cash — need " + Economy.format(fare) + " to travel");
+    return false;
+  }
+  const tx = Economy.withdraw(fare);
+  if (!tx) {
+    travelToast("Payment failed");
+    return false;
+  }
+  travelToast("Travel fare " + Economy.format(fare) + " · " + (pl.lm && pl.lm.name ? pl.lm.name : "destination"));
+  return true;
+}
 
 function routeFor(pl) {
   if (pl.lm.kind === "parent") return { route: "minimap", params: { id: pl.id } };
@@ -1141,15 +1172,29 @@ function select(id) {
   } catch (e) {}
   card.querySelector(".nm").textContent = pl.lm.name;
   card.querySelector(".sb").textContent = sub;
+  const fare = travelFare(pl);
   card.querySelector(".go").textContent =
-    pl.lm.kind === "parent" ? "OPEN" : "GO";
+    (pl.lm.kind === "parent" ? "OPEN" : "GO") + " · " + Economy.format(fare);
   card.querySelector(".go").onclick = () => {
+    if (!payTravel(pl)) return;   /* must pay to leave for this place */
     close();
     try {
       const router = window.__ph3d_router;
       if (!router) return;
       const dest = routeFor(pl);
-      router.go(dest.route, dest.params);
+      /* cinematic ride, then land on the real destination */
+      try {
+        router.go("travel", {
+          mode: "car",
+          target: pl.id,
+          name: (pl.lm && pl.lm.name) || pl.id,
+          kind: (pl.lm && pl.lm.kind) || "",
+          afterRoute: dest.route,
+          afterParams: dest.params,
+        });
+      } catch (e2) {
+        router.go(dest.route, dest.params);
+      }
     } catch (e) { console.warn(e); }
   };
   card.classList.add("on");
