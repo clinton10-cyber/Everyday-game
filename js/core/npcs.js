@@ -39,6 +39,7 @@ import { HitReact } from "../characters/hit-react.js";
 import { ShotFX } from "./shot-fx.js";
 import { DeathPhysics } from "../characters/death-physics.js";
 import { Combat } from "./combat.js";
+import { buildNpcGunMesh, applyNpcAimPose, pickNpcGunType } from "./guns.js";
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -961,9 +962,23 @@ export const NPCs = {
       const never = r === "school_kids" || r === "priest" || r === "student";
       const always = r === "police" || r === "warden";
       npc.armed = always || (!never && Math.random() < 0.11);
+      if (npc.armed) {
+        try {
+          npc.gunType = pickNpcGunType(r);
+          const mesh = buildNpcGunMesh(npc.gunType);
+          mesh.rotation.set(Math.PI / 2, 0, 0);   /* same mount as player guns */
+          if (rig && rig.armR && rig.armR.grip) rig.armR.grip.add(mesh);
+          else group.add(mesh);
+          npc._gunMesh = mesh;
+          /* permanent aim pose — they always hold the gun up */
+          applyNpcAimPose(rig, npc.gunType);
+          npc.state = npc.state || "idle";
+        } catch (e) { console.warn("[npc-gun]", e); npc.armed = false; }
+      }
     }
 
     try { Animator.animate(ctl, 0.016); } catch (e) {}
+    if (npc.armed) { try { applyNpcAimPose(npc.rig, npc.gunType); } catch (e) {} }
     return npc;
   },
 
@@ -1211,7 +1226,7 @@ export const NPCs = {
       if (npc.state === "flee" && !police) continue;
 
       npc._gunCd = police ? 0.5 + Math.random() * 0.4 : 0.95 + Math.random() * 0.75;
-      try { Sfx.gunshot("pistol", npc.ctl.pos.x, npc.ctl.pos.z); } catch (e) {}
+      try { Sfx.gunshot(npc.gunType || "pistol", npc.ctl.pos.x, npc.ctl.pos.z); } catch (e) {}
 
       const spread = 0.10 + Math.random() * 0.18;
       let fx = dx / (dist || 1) + (Math.random() - 0.5) * spread;
@@ -1243,7 +1258,7 @@ export const NPCs = {
           const dmg = 18 + ((Math.random() * 22) | 0);
           if (hitNpc._tgt) hitNpc._tgt.hp = Math.max(0, (hitNpc._tgt.hp != null ? hitNpc._tgt.hp : hitNpc.hp) - dmg);
           else hitNpc.hp = Math.max(0, hitNpc.hp - dmg);
-          this._onHit(hitNpc, dmg, "pistol", {
+          this._onHit(hitNpc, dmg, npc.gunType || "pistol", {
             part: Math.random() < 0.12 ? "head" : "torso",
             info: { dir: { x: fx, y: 0, z: fz }, point: { x: hitNpc.ctl.pos.x, y: 1.2, z: hitNpc.ctl.pos.z } },
             shooter: { x: npc.ctl.pos.x, z: npc.ctl.pos.z },
@@ -2459,6 +2474,10 @@ export const NPCs = {
         npc._animAcc = (npc._animAcc || 0) + dt;
         if (_live && npc._animAcc >= _animStep) {
           try { Animator.animate(npc.ctl, npc._animAcc); } catch (e) {}
+          /* armed NPCs stay in ADS aim pose after the walk cycle writes joints */
+          if (npc.armed && !npc.dead && npc.state !== "wrestled" && npc.state !== "downed") {
+            try { applyNpcAimPose(npc.rig, npc.gunType || "pistol"); } catch (e) {}
+          }
           npc._animAcc = 0;
         }
       }
