@@ -38,6 +38,7 @@ import { NpcCollider } from "./npc-collider.js";
 import { HitReact } from "../characters/hit-react.js";
 import { ShotFX } from "./shot-fx.js";
 import { DeathPhysics } from "../characters/death-physics.js";
+import { Combat } from "./combat.js";
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -949,8 +950,18 @@ export const NPCs = {
       groupTag: null,
       groupLabel: null,
       _cfg: cfg,
+      /* sparse street heat: only some people carry a gun (not kids / clergy) */
+      armed: false,
+      _gunCd: 0,
+      _gunAggro: 0,
     };
     npc.maxHp = npc.hp;
+    {
+      const r = String(role || "");
+      const never = r === "school_kids" || r === "priest" || r === "student";
+      const always = r === "police" || r === "warden";
+      npc.armed = always || (!never && Math.random() < 0.11);
+    }
 
     try { Animator.animate(ctl, 0.016); } catch (e) {}
     return npc;
@@ -1161,6 +1172,85 @@ export const NPCs = {
     try { Lives.onTalk(npc); } catch (e) { console.warn("[lives]", e); }      /* claims the NPC + opens the chat */
     showLine();   /* greeting bubble (or a toast if the NPC has no life record) */
     return npc;
+  },
+
+
+  /* Sparse armed civilians / police: when the player is shooting nearby, some of them
+     return fire. Spread means stray rounds can wound an innocent bystander. */
+  _tickArmedGuns(dt, px, pz) {
+    const last = window.__ph3d_lastShotAt || 0;
+    const recent = performance.now() - last < 7000;
+    let player = null;
+    try {
+      const c = window.__ph3d_walkCtrl;
+      if (c && c.pos) player = { x: c.pos.x, z: c.pos.z };
+      else if (window.__ph3d_drive && window.__ph3d_drive.getPos) {
+        const p = window.__ph3d_drive.getPos();
+        if (p) player = { x: p.x, z: p.z };
+      }
+    } catch (e) {}
+    if (!player) player = { x: px, z: pz };
+
+    
+    for (const npc of this.list) {
+      if (!npc || npc.dead || !npc.armed || !npc.ctl) continue;
+      if (npc.state === "wrestled" || npc.state === "sitting" || npc._fly) continue;
+      npc._gunCd = Math.max(0, (npc._gunCd || 0) - dt);
+
+      const dx = player.x - npc.ctl.pos.x, dz = player.z - npc.ctl.pos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 42 || dist < 2.0) continue;
+
+      if (recent && dist < 36) npc._gunAggro = Math.min(3, (npc._gunAggro || 0) + dt * 0.6);
+      if (npc._hitAt && performance.now() - npc._hitAt < 14000) npc._gunAggro = Math.max(npc._gunAggro || 0, 2.2);
+
+      const police = npc.role === "police" || npc.role === "warden";
+      if (!police && (npc._gunAggro || 0) < 1.15) continue;
+      if (police && (npc._gunAggro || 0) < 0.4 && !recent) continue;
+      if (npc._gunCd > 0) continue;
+      if (npc.state === "flee" && !police) continue;
+
+      npc._gunCd = police ? 0.5 + Math.random() * 0.4 : 0.95 + Math.random() * 0.75;
+      try { Sfx.gunshot("pistol", npc.ctl.pos.x, npc.ctl.pos.z); } catch (e) {}
+
+      const spread = 0.10 + Math.random() * 0.18;
+      let fx = dx / (dist || 1) + (Math.random() - 0.5) * spread;
+      let fz = dz / (dist || 1) + (Math.random() - 0.5) * spread;
+      const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl;
+
+      let hitNpc = null, hitT = 1e9, hitPlayer = false;
+      const maxR = 48;
+      /* player hit chance drops with range */
+      const playerMiss = Math.random() < (0.32 + dist * 0.012);
+      if (!playerMiss) { hitPlayer = true; hitT = dist; }
+
+      for (const other of this.list) {
+        if (!other || other === npc || other.dead || !other.ctl) continue;
+        const ox = other.ctl.pos.x - npc.ctl.pos.x, oz = other.ctl.pos.z - npc.ctl.pos.z;
+        const along = ox * fx + oz * fz;
+        if (along < 1.0 || along > maxR || along >= hitT) continue;
+        const perp = Math.abs(ox * fz - oz * fx);
+        if (perp > 0.55) continue;
+        hitT = along; hitNpc = other; hitPlayer = false;
+      }
+
+      if (hitPlayer) {
+        try { Combat.damage(10 + ((Math.random() * 12) | 0), "npc_gun"); } catch (e) {}
+        try { npc.yawTarget = Math.atan2(dx, dz); } catch (e) {}
+      } else if (hitNpc) {
+        /* stray bullet hits an innocent (or another armed person) */
+        try {
+          const dmg = 18 + ((Math.random() * 22) | 0);
+          if (hitNpc._tgt) hitNpc._tgt.hp = Math.max(0, (hitNpc._tgt.hp != null ? hitNpc._tgt.hp : hitNpc.hp) - dmg);
+          else hitNpc.hp = Math.max(0, hitNpc.hp - dmg);
+          this._onHit(hitNpc, dmg, "pistol", {
+            part: Math.random() < 0.12 ? "head" : "torso",
+            info: { dir: { x: fx, y: 0, z: fz }, point: { x: hitNpc.ctl.pos.x, y: 1.2, z: hitNpc.ctl.pos.z } },
+            shooter: { x: npc.ctl.pos.x, z: npc.ctl.pos.z },
+          });
+        } catch (e) { console.warn("[npc-stray]", e); }
+      }
+    }
   },
 
   scare(x, z, radius) {
@@ -1677,6 +1767,8 @@ export const NPCs = {
   },
 
   tick(dt, playerX, playerZ) {
+    try { this._tickArmedGuns(dt, px, pz); } catch (e) { console.warn('[npc-guns]', e); }
+
     const _all = _aabbs; _aabbsAll = _all;
     try { return this._tickInner(dt, playerX, playerZ); }
     catch (e) {
