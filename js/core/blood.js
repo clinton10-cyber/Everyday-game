@@ -42,8 +42,14 @@ function blotchTexture() {
   return c;
 }
 
+/* The outdoor world has rolling hills, so "the floor" is a function of x/z, not a constant. The open-world scene registers its
+   terrain height function here; interiors leave it null and keep the flat floor they pass in. */
+let _ground = null;
+
 export const Blood = {
   _active: [],
+
+  setGroundSampler(fn) { _ground = typeof fn === "function" ? fn : null; },
 
   /* opts: { count, spread, color, gravity,
              dir:{x,y,z}  — bullet direction: droplets fan out along it (exit spray) instead of a fountain
@@ -107,7 +113,9 @@ export const Blood = {
     }
     inst.instanceMatrix.needsUpdate = true;
     group.add(inst);
-    this._active.push({ scene, group, inst, velocities, positions, sizes, landed, count, mat, gravity, floor, isBlood, elapsed: 0, ttl: isBlood ? 2.4 : 1.2, isSplat: false, _m, _q, _p, _s });
+    const useGround = opts.floorY == null && !!_ground;     /* explicit floorY (interiors, tests) always wins */
+    const landY = new Float32Array(count);
+    this._active.push({ scene, group, inst, velocities, positions, sizes, landed, landY, count, mat, gravity, floor, useGround, gx: x, gy0: y, gz: z, isBlood, elapsed: 0, ttl: isBlood ? 2.4 : 1.2, isSplat: false, _m, _q, _p, _s });
   },
 
   /* ground stain. y = world floor height (defaults to 0), size multiplier optional. It spreads out, then dries and fades. */
@@ -127,7 +135,10 @@ export const Blood = {
     );
     mesh.rotation.x = -Math.PI / 2;
     mesh.rotation.z = Math.random() * 6.2832;
-    mesh.position.set(x, (y || 0) + 0.02, z);
+    /* on hills the stain sits at the highest ground under it so a slope never swallows a corner */
+    let gy = y || 0;
+    if (_ground) { const h = sz * 0.5; gy = Math.max(_ground(x, z), _ground(x + h, z), _ground(x - h, z), _ground(x, z + h), _ground(x, z - h)); }
+    mesh.position.set(x, gy + 0.025, z);
     mesh.scale.setScalar(0.25 * sz);
     scene.add(mesh);
     this._active.push({ scene, mesh, elapsed: 0, ttl: 14, isSplat: true, baseSz: sz });
@@ -160,7 +171,7 @@ export const Blood = {
         const j3 = j * 3;
         const r = s.sizes[j];
         if (s.landed[j]) {                                          /* a stain on the floor: stays put, flat */
-          s._p.set(s.positions[j3], s.floor + 0.012, s.positions[j3 + 2]);
+          s._p.set(s.positions[j3], s.landY[j] + 0.012, s.positions[j3 + 2]);
           s._q.identity(); s._s.set(r * 2.2 * fadeK, r * 0.12, r * 2.2 * fadeK);
           s._m.compose(s._p, s._q, s._s); s.inst.setMatrixAt(j, s._m);
           continue;
@@ -169,9 +180,10 @@ export const Blood = {
         s.positions[j3]     += s.velocities[j3]     * dt;
         s.positions[j3 + 1] += s.velocities[j3 + 1] * dt;
         s.positions[j3 + 2] += s.velocities[j3 + 2] * dt;
-        if (s.positions[j3 + 1] <= s.floor) {
-          s.positions[j3 + 1] = s.floor;
-          if (s.isBlood) { s.landed[j] = 1; }                       /* blood sticks; sparks still bounce */
+        const flr = s.useGround ? _ground(s.gx + s.positions[j3], s.gz + s.positions[j3 + 2]) - s.gy0 : s.floor;   /* terrain under THIS droplet */
+        if (s.positions[j3 + 1] <= flr) {
+          s.positions[j3 + 1] = flr;
+          if (s.isBlood) { s.landed[j] = 1; s.landY[j] = flr; }                       /* blood sticks; sparks still bounce */
           else { s.velocities[j3 + 1] = -s.velocities[j3 + 1] * 0.3; s.velocities[j3] *= 0.7; s.velocities[j3 + 2] *= 0.7; }
         }
         s._p.set(s.positions[j3], s.positions[j3 + 1], s.positions[j3 + 2]);

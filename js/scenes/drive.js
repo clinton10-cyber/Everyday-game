@@ -738,6 +738,7 @@ const POLICE_MODEL_CORRECTION = -Math.PI / 2;
     get rig()    { return walker.rig; },
     get scene()  { return three; },
     get floorY() { return walker.y; },
+    groundY(x, z) { return sampleTerrainMeshHeight(x, z); },       /* terrain height under any point (hills) */
     get opts()   { return walker.opts; },
     get aimPitch() { return walker.pitch || 0; },
     /* The animator writes walk amount onto the walker. This proxy is what the
@@ -1867,6 +1868,7 @@ const POLICE_MODEL_CORRECTION = -Math.PI / 2;
   const _walkCamP = new THREE.Vector3();
   const _aimCamP = new THREE.Vector3();
 
+  try { Blood.setGroundSampler(sampleTerrainMeshHeight); } catch (e) {}      /* blood droplets + stains follow the hills */
   let _adsK = 0;                                   /* 0..1 aim blend (AIM button) */
   const _scopeEl = document.createElement("div");  /* sniper scope: dark vignette + thin cross, shown while aimed with a sniper */
   _scopeEl.id = "ph3d-scope";
@@ -2069,6 +2071,7 @@ const POLICE_MODEL_CORRECTION = -Math.PI / 2;
     hint: "",
     dispose: function () {
       try { _scopeEl.remove(); camera.zoom = 1; camera.updateProjectionMatrix(); } catch (_) {}
+      try { Blood.setGroundSampler(null); Blood.clear(); } catch (_) {}      /* interiors use flat floors again */
       try { _propCuller.dispose(); window.__ph3d_propCuller = null; } catch (_) {}
       try { _buildingCuller.dispose(); window.__ph3d_buildingCuller = null; } catch (_) {}
       try { _unWardrobe(); if (_wdRaf) cancelAnimationFrame(_wdRaf); } catch (_) {}

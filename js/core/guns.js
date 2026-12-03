@@ -697,7 +697,20 @@ export class Gun {
     /* where the bullet ended (hit point / wall / ground / max range) */
     const endPt = new THREE.Vector3(origin.x + dir.x * bestT, origin.y + dir.y * bestT, origin.z + dir.z * bestT);
     let surface = bestHit ? "flesh" : (wallT < this.range ? "solid" : null);
-    if (!bestHit && dir.y < -0.02) {                       /* shots that reach the floor kick up dust */
+    if (!bestHit && dir.y < -0.02 && c.groundY) {          /* open world: march the ray against the real (hilly) terrain */
+      try {
+        const lim = Math.min(bestT, 160); let prev = 0;
+        for (let t = 1.5; t <= lim; t += 1.5) {
+          const px = origin.x + dir.x * t, py = origin.y + dir.y * t, pz = origin.z + dir.z * t;
+          if (py <= c.groundY(px, pz)) {
+            let a = prev, b = t;
+            for (let k = 0; k < 5; k++) { const mid = (a + b) / 2; if (origin.y + dir.y * mid <= c.groundY(origin.x + dir.x * mid, origin.z + dir.z * mid)) b = mid; else a = mid; }
+            endPt.set(origin.x + dir.x * b, origin.y + dir.y * b + 0.02, origin.z + dir.z * b); surface = "ground"; break;
+          }
+          prev = t;
+        }
+      } catch (e) {}
+    } else if (!bestHit && dir.y < -0.02) {                /* shots that reach the floor kick up dust */
       try {
         const gy = (c._groundInfo ? (c._groundInfo(endPt.x, endPt.z, c.level || 0) || {}).y : (c.floorY || 0)) || 0;
         const tg = (gy - origin.y) / dir.y;
@@ -716,7 +729,7 @@ export class Gun {
       try {
         if (bestHit.hp !== undefined) bestHit.hp -= actualDmg;
         /* 4th arg: bullet direction + exact impact point, so the victim reacts to WHERE and FROM WHERE it was hit */
-        if (bestHit.onHit) bestHit.onHit(actualDmg, this.type, bestPart, { dir: { x: dir.x, y: dir.y, z: dir.z }, point: { x: endPt.x, y: endPt.y, z: endPt.z } });
+        if (bestHit.onHit) bestHit.onHit(actualDmg, this.type, bestPart, { bullet: true, dir: { x: dir.x, y: dir.y, z: dir.z }, point: { x: endPt.x, y: endPt.y, z: endPt.z } });
       } catch (e) {}
       if (bestPart === "head" || bestPart === "leg" || bestPart === "arm") {
         try { window.__ph3d_phone && window.__ph3d_phone._toast(PART_LABEL[bestPart]); } catch (e) {}
@@ -742,7 +755,7 @@ export class Gun {
       ShotFX.fire({
         scene: this.controls.scene, muzzle: muzzleWorld, origin, dir, end: endPt, type: this.type,
         camera: c.camera || null, scoped: !!(c.aiming && (this.type === "sniper" || this.type === "shotgun")),
-        part: bestPart, hit: !!bestHit, dmg: shotDmg, surface, floorY: c.floorY || 0,
+        part: bestPart, hit: !!bestHit, dmg: shotDmg, surface, floorY: c.groundY ? undefined : (c.floorY || 0),   /* open world: Blood samples the terrain itself */
         killed: !!bestHit && !bestHit._isCat && wasAlive && bestHit.hp !== undefined && bestHit.hp <= 0,
       });
     } catch (e) {}
