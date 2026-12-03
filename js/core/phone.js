@@ -668,6 +668,22 @@ export class Phone{
   }
 
   /* ── open / close ───────────────────────────────────── */
+
+  /* Portrait launcher while phone is open; landscape for the open-world game. */
+  _setPhonePortrait(on) {
+    try {
+      document.documentElement.classList.toggle("ph3d-phone-portrait", !!on);
+      document.body.classList.toggle("ph3d-phone-portrait", !!on);
+    } catch (e) {}
+    try {
+      const so = screen.orientation;
+      if (!so || !so.lock) return;
+      const mode = on ? "portrait" : "landscape";
+      const alt = on ? "portrait-primary" : "landscape-primary";
+      Promise.resolve(so.lock(mode)).catch(() => so.lock(alt).catch(() => {}));
+    } catch (e) {}
+  },
+
   toggle(){ this.visible ? this.hide() : this.show(); }
 
   show(){
@@ -678,6 +694,7 @@ export class Phone{
     window.__ph3d_phoneOpen = true;
     if (window.__ph3d_walkCtrl) window.__ph3d_walkCtrl.setPhoneHold(true);
     try { Sfx.play("phone_open"); } catch (_) {}
+    this._setPhonePortrait(true);   /* phone = portrait launcher */
     document.getElementById("tphone").classList.add("on");
     document.getElementById("tscrim").classList.add("on");
     this.showApp("home");
@@ -710,6 +727,7 @@ export class Phone{
     try { Sfx.play("phone_close"); } catch (_) {}
     document.getElementById("tphone").classList.remove("on");
     document.getElementById("tscrim").classList.remove("on");
+    this._setPhonePortrait(false);  /* back to landscape game */
   }
 
   _clearSelfieState(){
