@@ -242,11 +242,18 @@ carMesh.rotation.y = FRONT_CORRECTION[model] !== undefined
     try { router.stack.pop(); } catch (e) {}
     setTimeout(function () {
       let dest = "interior"; let destParams = { id: target };
-      if (params.parent) destParams.parent = params.parent;
-      if (target === "pleasurepark") { dest = "pleasurepark"; destParams = { id: target }; }
-      else if (kind === "parent") { dest = "minimap"; destParams = { id: target }; }
-      else if (target === "showroom") { dest = "showroom"; destParams = { id: target }; }
-      else if (target === "pleasurepark") { dest = "pleasurepark"; destParams = { id: target }; }
+      if (params.afterRoute) {
+        dest = params.afterRoute;
+        destParams = params.afterParams || {};
+      } else {
+        if (params.parent) destParams.parent = params.parent;
+        if (target === "pleasurepark") { dest = "pleasurepark"; destParams = { id: target }; }
+        else if (kind === "parent") { dest = "minimap"; destParams = { id: target }; }
+        else if (target === "showroom") { dest = "showroom"; destParams = { id: target }; }
+        else if (target === "prison") { dest = "prisonScene"; destParams = {}; }
+        else if (target === "governor") { dest = "governorScene"; destParams = {}; }
+        else if (target === "airplane") { dest = "airplane"; destParams = {}; }
+      }
       router.go(dest, destParams);
     }, 200);
   }
