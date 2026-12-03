@@ -56,15 +56,26 @@ function ringsFrom(y0, y1, n, cols, ease = 0) {
   return out;
 }
 
-/* ── loft: elliptical sweep with flat normals ─────────────────────────
+/* ── loft: elliptical sweep ───────────────────────────────────────────
    rings: [{ y, rx, rz, cx?, cz?, t? }]  (any order; auto-sorted so y increases)
-   o.seg      sides (default 8)           o.phase  start angle (default π/seg → a flat face at the front)
+   o.seg      sides (default 8) — rounded up by SMOOTH.segMul so silhouettes are curved from every angle
+   o.phase    start angle (default π/seg → a flat face at the front)
    o.shape    (ring, angle, i, k) → {dr,dx,dy,dz}   per-vertex displacement
    o.skip     (ring, angle) → true to drop that quad (open fronts, necklines)
-   o.caps     false | "top" | "bottom" | true (default true)                         */
+   o.caps     false | "top" | "bottom" | true (default true)
+   Normals are smooth around and along the surface (cap discs keep their own flat normal). */
+export const SMOOTH = {
+  segMul: 1.45,     /* multiplies the side count of small lofts (<= maxBase) … */
+  maxBase: 12,      /* … larger lofts (pleated skirts etc.) already have plenty */
+  maxSeg: 18,
+};
+function smoothSeg(seg) {
+  if (seg > SMOOTH.maxBase) return seg;
+  return Math.min(SMOOTH.maxSeg, Math.max(seg + 2, Math.round(seg * SMOOTH.segMul)));
+}
 export function loft(rings, o = {}) {
   if (rings[rings.length - 1].y < rings[0].y) rings = rings.slice().reverse();
-  const seg = o.seg || 8, ph = o.phase !== undefined ? o.phase : Math.PI / seg;
+  const seg = smoothSeg(o.seg || 8), ph = o.phase !== undefined ? o.phase : Math.PI / seg;
   const n = rings.length, pos = [], uvs = [], idx = [];
   const W = seg + 1;                      /* seg+1 verts per ring: the last duplicates the first so UVs wrap cleanly */
   const UV_V = 2.2, UV_U = 2;             /* fabric repeat: patterns tile around + along every garment */
@@ -95,14 +106,18 @@ export function loft(rings, o = {}) {
     }
   }
   const caps = o.caps === undefined ? true : o.caps;
-  const cap = (ri, up) => {
+  const cap = (ri, up) => {              /* cap discs own their vertices so they keep a crisp, flat normal */
     const base = ri * W, ci = pos.length / 3;
     let ax = 0, ay = 0, az = 0;
     for (let k = 0; k < seg; k++) { ax += pos[(base + k) * 3]; ay += pos[(base + k) * 3 + 1]; az += pos[(base + k) * 3 + 2]; }
     pos.push(ax / seg, ay / seg, az / seg);
     uvs.push(0.5 * UV_U, (ay / seg) * UV_V);
+    for (let k = 0; k <= seg; k++) {
+      const v = (base + (k % seg)) * 3;
+      pos.push(pos[v], pos[v + 1], pos[v + 2]); uvs.push(uvs[(base + (k % seg)) * 2], uvs[(base + (k % seg)) * 2 + 1]);
+    }
     for (let k = 0; k < seg; k++) {
-      if (up) idx.push(ci, base + k, base + k + 1); else idx.push(ci, base + k + 1, base + k);
+      if (up) idx.push(ci, ci + 1 + k, ci + 2 + k); else idx.push(ci, ci + 2 + k, ci + 1 + k);
     }
   };
   if (caps === true || caps === "top") cap(n - 1, true);
@@ -111,20 +126,31 @@ export function loft(rings, o = {}) {
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
   g.setIndex(idx);
-  const ng = g.toNonIndexed();            /* flat shading: every face owns its vertices */
-  ng.computeVertexNormals();
-  return ng;
+  g.computeVertexNormals();               /* smooth: shared verts average their faces */
+  /* the wrap seam is two vertices per ring — give them the same (averaged) normal so no line shows */
+  const nr = g.attributes.normal;
+  for (let i = 0; i < n; i++) {
+    const p = i * W, q = i * W + seg;
+    const x = nr.getX(p) + nr.getX(q), y = nr.getY(p) + nr.getY(q), z = nr.getZ(p) + nr.getZ(q);
+    const l = Math.hypot(x, y, z) || 1;
+    nr.setXYZ(p, x / l, y / l, z / l); nr.setXYZ(q, x / l, y / l, z / l);
+  }
+  return g.toNonIndexed();                /* same (non-indexed) type as before so merging code is unaffected */
 }
 
 /* convert to non-indexed only when the geometry actually has an index (avoids three.js warnings) */
 function nonIdx(g) { return g.index ? g.toNonIndexed() : g; }
 
-/* low-poly ball / blob (flat shaded icosahedron) */
+/* ball / blob: an icosphere one subdivision finer than asked, with exact sphere normals (smooth, round from every angle) */
 function blobGeo(r, detail = 0) {
-  /* PolyhedronGeometry (Icosahedron) is already non-indexed in three r169+; only convert when an index exists. */
-  let g = new THREE.IcosahedronGeometry(r, detail);
+  let g = new THREE.IcosahedronGeometry(r, Math.min(2, detail + 1));
   if (g.index) g = g.toNonIndexed();
-  g.computeVertexNormals();
+  const p = g.attributes.position, nr = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), l = Math.hypot(x, y, z) || 1;
+    nr[i * 3] = x / l; nr[i * 3 + 1] = y / l; nr[i * 3 + 2] = z / l;
+  }
+  g.setAttribute("normal", new THREE.BufferAttribute(nr, 3));
   return g;
 }
 function boxGeo(x, y, z) { const g = new THREE.BoxGeometry(x, y, z); return g; }
@@ -351,7 +377,7 @@ function buildHair(rig, B, M, o, rings) {
     const g = blobGeo(0.150, 1);
     const pa = g.attributes.position;
     for (let i = 0; i < pa.count; i++) if (pa.getY(i) < -0.035) pa.setY(i, -0.035);
-    g.scale(1.0, 1.0, 1.0); g.computeVertexNormals();
+    g.scale(1.0, 1.0, 1.0);
     mesh(g, M.hair, head, 0, yTop - 0.012, -0.030);
   }
 
@@ -766,7 +792,7 @@ function buildLeg(rig, ctx, side) {
         cr.push({ y, t, rx: rtU(rk, 0.5 + t * 0.5) + e + (i === 4 ? 0.008 : 0), rz: rtU(rk, 0.5 + t * 0.5) * 1.04 + e + (i === 4 ? 0.008 : 0), cx: 0, cz: 0 });
       }
       mesh(loft(cr, { seg: 7, caps: false }), M.bottom, knee);
-      mesh(blobGeo((rtU(B.thighBot, 0.5) + e + 0.004) * 1.12, 0), M.bottom, knee, 0, 0, 0);   /* cloth knee: hides the skin joint */
+      mesh(blobGeo((rtU(B.thighBot, 0.5) + e + 0.004) * 1.015, 0), M.bottom, knee, 0, 0, 0);   /* cloth knee: hides the skin joint */
     }
   }
   buildShoe(g, ctx, side);

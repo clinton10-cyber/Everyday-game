@@ -44,15 +44,15 @@ function add(parent, geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx =
   parent.add(m); return m;
 }
 const G = {
-  sph: (r, w = 8, h = 6) => new THREE.SphereGeometry(r, w, h),
+  sph: (r, w = 8, h = 6) => new THREE.SphereGeometry(r, Math.max(w, 14), Math.max(h, 10)),
   dome: (r) => new THREE.SphereGeometry(r, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2),
   box: (x, y, z) => new THREE.BoxGeometry(x, y, z),
-  cyl: (r, h, s = 10) => new THREE.CylinderGeometry(r, r, h, s),
+  cyl: (r, h, s = 10) => new THREE.CylinderGeometry(r, r, h, Math.max(s, 16)),
   cone: (r, h, s = 4) => new THREE.ConeGeometry(r, h, s),
   oct: (r) => new THREE.OctahedronGeometry(r, 0),
   ico: (r) => new THREE.IcosahedronGeometry(r, 0),
   tet: (r) => new THREE.TetrahedronGeometry(r, 0),
-  tor: (r, t, rs = 5, ts = 14) => new THREE.TorusGeometry(r, t, rs, ts),
+  tor: (r, t, rs = 5, ts = 14) => new THREE.TorusGeometry(r, t, Math.max(rs, 8), Math.max(ts, 22)),
 };
 
 const BUILDERS = {

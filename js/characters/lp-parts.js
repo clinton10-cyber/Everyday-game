@@ -11,6 +11,7 @@ export const lerp = (a, b, t) => a + (b - a) * t;
 
 /* Lathe through a profile with rounded caps (profile = [{y, r}] bottom→top). */
 export function revolve(profile, { radial = 10, capSeg = 4, capBottom = 1, capTop = 1 } = {}) {
+  radial = Math.max(radial, 16); capSeg = Math.max(capSeg, 5);      /* round from every angle (was 8-10 sided) */
   const pts = [];
   const lo = profile[0];
   for (let i = 0; i <= capSeg; i++) {
@@ -123,11 +124,12 @@ export function mk(geo, mat, parent, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0
   return m;
 }
 
-export function sphere(r, ws = 8, hs = 6) { return new THREE.SphereGeometry(r, ws, hs); }
+/* minimum segment counts keep every prop / body part round instead of visibly polygonal */
+export function sphere(r, ws = 8, hs = 6) { return new THREE.SphereGeometry(r, Math.max(ws, 14), Math.max(hs, 10)); }
 export function box(x, y, z) { return new THREE.BoxGeometry(x, y, z); }
-export function cyl(rt, rb, h, seg = 10, open = false) { return new THREE.CylinderGeometry(rt, rb, h, seg, 1, open); }
-export function torus(R, r, rs = 6, ts = 14, arc = Math.PI * 2) { return new THREE.TorusGeometry(R, r, rs, ts, arc); }
-export function cone(r, h, seg = 8) { return new THREE.ConeGeometry(r, h, seg); }
+export function cyl(rt, rb, h, seg = 10, open = false) { return new THREE.CylinderGeometry(rt, rb, h, Math.max(seg, 16), 1, open); }
+export function torus(R, r, rs = 6, ts = 14, arc = Math.PI * 2) { return new THREE.TorusGeometry(R, r, Math.max(rs, 8), Math.max(ts, 22), arc); }
+export function cone(r, h, seg = 8) { return new THREE.ConeGeometry(r, h, Math.max(seg, 12)); }
 
 /* a thin ring lying flat around the Y axis (belts, cuffs, hems, collars) */
 export function ring(parent, mat, R, thick, y, sx = 1, sz = 1, seg = 16) {
