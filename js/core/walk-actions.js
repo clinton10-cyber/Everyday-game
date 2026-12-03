@@ -31,8 +31,8 @@ const BASIC_EMOTES = [
 ];
 
 const WEAPONS = [
-  ["fists", "Fists", "\uD83D\uDC4A"], ["knife", "Knife", "\uD83D\uDD2A"],
-  ["pistol", "Pistol", "\uD83D\uDD2B"], ["sniper", "Sniper", "\uD83C\uDFAF"], ["bazooka", "Bazooka", "\uD83D\uDE80"],
+  ["fists", "Fists", "fists"], ["knife", "Knife", "knife"],
+  ["pistol", "Pistol", "pistol"], ["sniper", "Sniper", "sniper"], ["bazooka", "Bazooka", "bazooka"],
 ];
 
 let S = null;   // mounted state
@@ -254,8 +254,8 @@ export const WalkActions = {
     const self = this;
     const w = S.weapons;
 
-    const weapon = ([id, label, glyph]) => ({
-      glyph, label, active: w.current === id, keep: true,
+    const weapon = ([id, label, icon]) => ({
+      icon, label, active: w.current === id, keep: true,
       onClick: () => {
         if (w.current === id && id !== "fists") self.attack();
         else w.select(id);
