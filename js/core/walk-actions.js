@@ -66,7 +66,7 @@ export const WalkActions = {
     atk.id = "ph3d-walk-attack";
     atk.type = "button";
     /* HUD handles colour/position via SPEC (h-pad h-fight) */
-    atk.style.cssText = "display:none;cursor:pointer;pointer-events:auto;touch-action:manipulation;";
+    atk.style.cssText = "display:none;cursor:pointer;pointer-events:auto;touch-action:none;";
     document.body.appendChild(atk);
 
     /* ── gun ⇄ fists in one tap (the HUD places it with the other combat chips) ── */
