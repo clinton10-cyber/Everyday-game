@@ -47,7 +47,7 @@
 }
 
 /* ── Zones ───────────────────────────────────────────────────── */
-#hud-root{position:fixed;inset:0;z-index:26;pointer-events:none;
+#hud-root{position:fixed;inset:0;z-index:30;pointer-events:none;
   font-family:var(--h-font);color:var(--h-paper);
   user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #hud-root>div{position:absolute;pointer-events:none}
@@ -192,7 +192,7 @@
   color:var(--h-flare)!important;border-color:rgba(255,90,60,.5)!important}
 .h-run{right:6px!important;bottom:82px!important;width:56px!important;height:56px!important;border-radius:18px!important}
 .h-reload{right:96px!important;bottom:8px!important;width:60px!important;height:60px!important;border-radius:20px!important}
-.h-fire{width:84px!important;height:84px!important;background:var(--h-flare)!important;border-color:transparent!important;color:#fff!important;
+.h-fire{width:84px!important;height:84px!important;background:var(--h-flare)!important;border-color:transparent!important;color:#fff!important;z-index:40!important;
   box-shadow:0 8px 26px rgba(255,90,60,.45)!important}
 .h-pad.is-live{background:var(--h-flare)!important;color:#fff!important;border-color:transparent!important}
 .h-run.is-on{background:var(--h-danfo)!important;color:var(--h-danfo-ink)!important;border-color:transparent!important}
@@ -742,3 +742,8 @@
   #hud-ctx { width: min(270px, 36vw) !important; bottom: calc(env(safe-area-inset-bottom, 0px) + 88px) !important; gap: 4px !important; }
   #hud-ctx .h-ctx { min-height: 32px !important; height: 32px !important; line-height: 32px !important; }
 }
+
+
+/* sniper-scope under controls — keep FIRE / AIM tappable while scoped */
+#ph3d-walk-attack,#ph3d-fire,#ph3d-aim-btn{z-index:40!important;pointer-events:auto!important}
+#ph3d-scope{z-index:20!important;pointer-events:none!important}
