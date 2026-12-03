@@ -1,6 +1,6 @@
 /* js/core/phone-games.js — the phone's GAMES app + the live WEATHER screen.
-   Hub:  🏃 Subway Run    — 3D endless runner with your own character
-           🎯 Tactical Range — 3rd-person squad combat arena (opens the range scene)
+   Hub:  Subway Run    — 3D endless runner with your own character
+           Tactical Range — 3rd-person squad combat arena (opens the range scene)
    Mini-game prizes are small and capped so they can't break the economy. */
 import { Economy } from "./economy.js";
 import { Weather } from "./weather.js";
@@ -30,7 +30,7 @@ export const PhoneGames = {
     const el = $("gm-body"); if (!el) return;
     el.innerHTML = `
       <div class="gm-sec">GAMES</div>
-      <div class="gm-card" data-g="subway"><div class="gm-ic">RUN</div><div><b>Subway Surf</b><small>portrait endless runner · city tracks · best ${best("subway")}</small></div></div>
+      <div class="gm-card" data-g="subway"><div class="gm-ic" style="--ico:var(--i-run);width:28px;height:28px;background:currentColor;-webkit-mask:var(--ico) center/contain no-repeat;mask:var(--ico) center/contain no-repeat"></div><div><b>Subway Surf</b><small>portrait endless runner · city tracks · best ${best("subway")}</small></div></div>
       <div class="gm-card" data-g="range"><div class="gm-ic">OPS</div><div><b>Tactical Range</b><small>3rd-person squad combat · waves · take cover</small></div></div>
       <div class="gm-card" data-g="blocks"><div class="gm-ic">BLK</div><div><b>Block World</b><small>build &amp; paint anything · fly · 3 save slots</small></div></div>`;
     el.querySelectorAll(".gm-card").forEach((c) => c.onclick = () => this.launch(c.dataset.g));
