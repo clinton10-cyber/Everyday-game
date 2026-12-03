@@ -101,14 +101,14 @@ export function buildCostume(cfg, M, head, spine, hips, B) {
     case "zombie": {
       m(BX(0.06, 0.035, 0.01), s, 0.05, 0.09, 0.10).rotation.z = 0.5; m(BX(0.05, 0.03, 0.01), s, -0.04, 0.03, 0.10);
       eyes(0xd8e46a, 0.095, 0.1, 0.05, 0.03);
-      m(BX(0.26, 0.10, 0.012), p, 0, 0.12, front, spine).rotation.z = 0.2; m(BX(0.10, 0.08, 0.012), s, -0.06, 0.28, front, spine); break;
+      break;
     }
     case "superhero": {
       cape(0.36, 0.7, s, 0.05, 0.12);
-      m(BX(0.12, 0.07, 0.012), s, 0, 0.22, front + 0.002, spine);
+      m(CY(0.05, 0.05, 0.012, 12), s, 0, 0.22, front + 0.002, spine).rotation.x = Math.PI / 2;
       const mk2 = m(new THREE.SphereGeometry(0.108, 12, 8, 0, 6.283, 0.95, 0.5), s, 0, 0.055, 0.004); mk2.scale.set(1.01, 1.1, 1.05);
       for (const x of [-0.04, 0.04]) m(SP(0.02, 6, 5), mat("#fff"), x, 0.07, 0.105).scale.set(1.3, 0.7, 0.4);
-      m(BX(0.30, 0.02, 0.01), s, 0, 0.03, front, spine); break;
+      break;
     }
     case "ninja": {
       m(new THREE.SphereGeometry(0.113, 12, 9, 0, 6.283, 0, 1.45), p, 0, 0.065, 0).scale.set(1.02, 1.1, 1.06);
@@ -133,21 +133,20 @@ export function buildCostume(cfg, M, head, spine, hips, B) {
     case "astronaut": {
       const hm = m(SP(0.17, 16, 12), lam("#fff", { transparent: true, opacity: 0.28, depthWrite: false }), 0, 0.06, 0.0);
       m(torus(0.14, 0.03, 8, 16), p, 0, -0.04, 0, Math.PI / 2, 0, 0);
-      m(BX(0.26, 0.34, 0.12), p, 0, 0.22, -back - 0.03, spine); m(BX(0.1, 0.1, 0.02), s, 0, 0.14, front, spine); break;
+      m(BX(0.26, 0.34, 0.12), p, 0, 0.22, -back - 0.03, spine); m(CY(0.04, 0.04, 0.02, 12), s, 0, 0.14, front, spine).rotation.x = Math.PI / 2; break;
     }
     case "knight": {
       const hl = m(new THREE.SphereGeometry(0.125, 14, 10, 0, 6.283, 0, 2.0), p, 0, 0.06, 0); hl.scale.set(1.0, 1.1, 1.05);
       m(BX(0.15, 0.012, 0.02), glow(0x0a0a0c), 0, 0.075, 0.12);
       m(BX(0.02, 0.1, 0.02), s, 0, 0.21, 0).scale.set(1, 1, 3);
       for (const x of [-1, 1]) m(SP(0.085, 10, 8), p, x * (B ? B.shoulderX : 0.185), 0.40, 0, spine).scale.set(1, 0.7, 1);
-      m(BX(0.34, 0.4, 0.02), p, 0, 0.2, front, spine).visible = false;
-      m(BX(0.28, 0.3, 0.012), mat(S), 0, 0.2, front + 0.004, spine); cape(0.34, 0.6, s, 0.0, 0.1); break;
+      m(torus(0.12, 0.03, 6, 16), p, 0, 0.43, 0, spine).rotation.x = Math.PI / 2; cape(0.34, 0.6, s, 0.0, 0.1); break;
     }
     case "king": {
       const cr = lam(S);
       m(CY(0.10, 0.10, 0.07, 14, true), lam(S, DS), 0, 0.15, 0);
       for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; m(CO(0.02, 0.055, 4), cr, Math.cos(a) * 0.1, 0.205, Math.sin(a) * 0.1); m(SP(0.01, 5, 4), mat("#d62839"), Math.cos(a) * 0.1, 0.15, Math.sin(a) * 0.1); }
-      m(BX(0.40, 0.06, 0.03), mat("#f3f3f3"), 0, 0.45, -0.02, spine).rotation.x = 0.05; break;
+      m(torus(0.13, 0.04, 6, 16), mat("#f3f3f3"), 0, 0.43, 0, spine).rotation.x = Math.PI / 2; break;
     }
     case "angel": {
       for (const x of [-1, 1]) { const w = m(SP(0.16, 10, 8), mat(P, { transparent: true, opacity: 0.95 }), x * 0.2, 0.28, -back - 0.04, spine); w.scale.set(0.5, 2.0, 0.18); w.rotation.z = -x * 0.4; }
@@ -157,7 +156,7 @@ export function buildCostume(cfg, M, head, spine, hips, B) {
       m(BX(0.20, 0.17, 0.19), p, 0, 0.07, 0).visible = true;
       eyes(S, 0.08, 0.097, 0.045, 0.026); m(BX(0.10, 0.015, 0.01), glow(S), 0, 0.01, 0.097);
       m(CY(0.006, 0.006, 0.08, 5), p, 0, 0.21, 0); m(SP(0.016, 6, 5), glow(S), 0, 0.26, 0);
-      m(BX(0.1, 0.08, 0.01), glow(S), 0, 0.2, front, spine).scale.set(1, 1, 1); break;
+      m(CY(0.04, 0.04, 0.012, 12), glow(S), 0, 0.2, front, spine).rotation.x = Math.PI / 2; break;
     }
     case "bunny": case "cat": {
       for (const x of [-1, 1]) { const e = m(SP(0.05, 8, 6), p, x * 0.05, 0.25, -0.01); e.scale.set(0.45, 2.4, 0.35); e.rotation.z = -x * 0.15; m(SP(0.03, 6, 5), s, x * 0.05, 0.25, 0.005).scale.set(0.35, 1.9, 0.2); }
@@ -165,7 +164,7 @@ export function buildCostume(cfg, M, head, spine, hips, B) {
     }
     case "police": {
       m(CY(0.11, 0.12, 0.06, 16), p, 0, 0.14, 0); m(CY(0.12, 0.12, 0.012, 16), p, 0, 0.115, 0.03).scale.set(1, 1, 1.3);
-      m(SP(0.016, 6, 5), mat(S), 0, 0.14, 0.12); m(BX(0.04, 0.04, 0.012), mat(S), -0.09, 0.26, front, spine); break;
+      m(SP(0.016, 6, 5), mat(S), 0, 0.14, 0.12); m(SP(0.02, 6, 5), mat(S), -0.09, 0.26, front, spine); break;
     }
 
     /* ── original hero costumes ── */
@@ -229,7 +228,7 @@ export function buildCostume(cfg, M, head, spine, hips, B) {
       m(torus(0.085, 0.028, 6, 14), p, 0, -0.115, 0, Math.PI / 2, 0, 0);
       for (const sx of [-1, 1]) { const st = m(BX(0.045, 0.46, 0.016), p, 0, 0.17, front, spine); st.rotation.z = sx * 0.28; }
       for (const x of [-1, 1]) for (let i = 0; i < 4; i++) { const w = m(BX(0.62 - i * 0.1, 0.045, 0.024), i % 2 ? s : p, x * (0.3 - i * 0.025), 0.37 - i * 0.075, -back - 0.04, spine); w.rotation.z = -x * (0.3 + i * 0.13); }
-      m(BX(0.2, 0.2, 0.06), s, 0, 0.2, -back - 0.02, spine); break;
+      for (const x of [-0.05, 0.05]) m(CY(0.035, 0.04, 0.16, 8), s, x, 0.2, -back - 0.02, spine); break;
     }
     case "hero_ranger": {     /* open hood, wrap mask band with round yellow lenses, chest emblem, bandolier, glowing gadget */
       hood(p, 2.15, 1.45);
@@ -237,9 +236,8 @@ export function buildCostume(cfg, M, head, spine, hips, B) {
       for (const x of [-0.047, 0.047]) { const z = Math.sqrt(0.13 * 0.13 - x * x - 0.02 * 0.02 * 0 - (0.078 - SKY) * (0.078 - SKY)); const l = m(SP(0.03, 12, 8), glow(S), x, 0.078, z); l.scale.set(1, 1, 0.35); }
       m(torus(0.062, 0.014, 6, 16), s, 0, 0.2, front, spine); m(BX(0.1, 0.022, 0.02), s, 0, 0.2, front + 0.004, spine);
       const bl = m(BX(0.06, 0.52, 0.018), mat("#1d2a2e"), 0, 0.17, front - 0.004, spine); bl.rotation.z = -0.62;
-      for (let i = 0; i < 3; i++) m(BX(0.03, 0.05, 0.03), s, -0.12 + i * 0.07, 0.14 + i * 0.07, front + 0.012, spine).rotation.z = -0.62;
-      m(BX(0.16, 0.18, 0.09), mat("#1d2a2e"), 0, 0.17, -back - 0.04, spine); m(CY(0.03, 0.03, 0.02, 10), glow(S), 0, 0.17, -back - 0.095, spine).rotation.x = Math.PI / 2;
-      m(BX(0.36, 0.045, 0.2), s, 0, -0.04, 0, spine); for (const x of [-1, 1]) m(BX(0.06, 0.07, 0.05), p, x * 0.14, -0.06, front - 0.02, spine);
+      m(CY(0.03, 0.03, 0.02, 10), glow(S), 0, 0.17, -back - 0.095, spine).rotation.x = Math.PI / 2;
+      m(BX(0.36, 0.045, 0.2), s, 0, -0.04, 0, spine);
       flow(0.2, 0.34, 0.55, p, 0.34, 0.03); break;
     }
     case "hero_jester": {     /* split harlequin half-mask (gold / dark), belled crests, ruff collar, diamond chest, gold cape */
@@ -297,14 +295,13 @@ export function buildCostume(cfg, M, head, spine, hips, B) {
     }
     case "despot": {                         /* hooded green cloak, steel faceplate with glowing eye slits, armoured shoulders */
       const hood = m(new THREE.SphereGeometry(0.136, 14, 10, 2.3, 4.7, 0, 2.15), p, 0, 0.072, -0.012); hood.scale.set(1.0, 1.06, 1.08);
-      m(BX(0.168, 0.205, 0.028), mat(S), 0, 0.065, 0.118);                        /* faceplate */
+      patch(mat(S), FR, 0.85, 1.12, 2.0, 0.134);                                  /* faceplate */
       m(BX(0.03, 0.12, 0.02), mat("#838b96"), 0, 0.06, 0.138);                    /* nose ridge */
       for (const sx of [-1, 1]) m(BX(0.05, 0.014, 0.01), glow(0xff8a00), sx * 0.042, 0.092, 0.134).rotation.z = -sx * 0.18;
       m(BX(0.07, 0.012, 0.01), mat("#2b2f36"), 0, 0.012, 0.134);                  /* mouth slit */
       drape(0.34, 0.62, 0.96, mat(P, DS), 0.42, 0.14);
       m(CY(0.135, 0.17, 0.09, 12, true), lam(P, DS), 0, 0.42, 0, spine);          /* cloak collar */
       for (const sx of [-1, 1]) m(SP(0.098, 10, 8), mat(S), sx * (B ? B.shoulderX : 0.185), 0.385, 0, spine).scale.set(1.05, 0.72, 1.05);
-      m(BX(0.27, 0.23, 0.022), mat(S), 0, 0.24, front + 0.004, spine);            /* chest plate */
       m(CY(0.035, 0.035, 0.012, 14), glow(0x22c55e), 0, 0.25, front + 0.016, spine).rotation.x = Math.PI / 2;
       m(BX(0.31, 0.045, 0.03), mat("#3b4452"), 0, 0.0, front - 0.01, spine);
       break;
@@ -336,7 +333,6 @@ export function buildCostume(cfg, M, head, spine, hips, B) {
       for (const sx of [-1, 1]) { const st = m(BX(0.03, 0.46, 0.012), mat("#0a0c10"), sx * 0.07, 0.19, front + 0.004, spine); st.rotation.z = sx * 0.5; }
       m(BX(0.05, 0.05, 0.02), mat("#9aa3ad"), 0, 0.27, front + 0.012, spine);
       m(BX(0.32, 0.05, 0.03), mat("#1f2937"), 0, 0.0, front - 0.01, spine);
-      for (const sx of [-1, 1]) m(BX(0.07, 0.09, 0.05), mat("#1f2937"), sx * 0.15, -0.05, front - 0.02, spine);   /* pouches */
       break;
     }
     case "sentinel": {                       /* navy suit with white chevrons, cowl, hex shield on the back */
