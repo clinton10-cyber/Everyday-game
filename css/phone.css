@@ -1074,3 +1074,59 @@
 .pd-btn.full{background:linear-gradient(135deg,#7dff9b,#4ade80);color:#031a0d;border-color:transparent}
 .pd-btn:active{transform:scale(.97)}
 .pd-msg{min-height:34px;font-size:11px;line-height:1.4;color:#ffb3b8;max-width:250px}
+
+
+/* ══════════════════════════════════════════════════════
+   Phone open = portrait launcher (game stays landscape when closed)
+   ══════════════════════════════════════════════════════ */
+html.ph3d-phone-portrait,
+html.ph3d-phone-portrait body {
+  /* stop background scroll while the phone launcher is up */
+  overflow: hidden !important;
+  touch-action: none;
+}
+
+/* Full-screen portrait phone when the device is already portrait */
+@media (orientation: portrait) {
+  html.ph3d-phone-portrait .tphone.on {
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: 100% !important;
+    height: 100dvh !important;
+    border-radius: 0 !important;
+    transform: none !important;
+    box-shadow: none !important;
+  }
+  html.ph3d-phone-portrait .tscrim.on {
+    opacity: 1;
+    background: #000;
+  }
+}
+
+/* Device still landscape (lock failed / desktop): rotate the phone UI into a portrait frame */
+@media (orientation: landscape) {
+  html.ph3d-phone-portrait .tphone.on {
+    left: 50% !important;
+    top: 50% !important;
+    bottom: auto !important;
+    width: 100vh !important;          /* portrait width = screen height */
+    max-width: none !important;
+    height: 100vw !important;         /* portrait height = screen width */
+    border-radius: 0 !important;
+    transform: translate(-50%, -50%) rotate(90deg) !important;
+    box-shadow: none !important;
+  }
+  html.ph3d-phone-portrait .tscrim.on {
+    opacity: 1;
+    background: #05070c;
+  }
+}
+
+/* Immersive apps (camera, games) fill the portrait shell */
+html.ph3d-phone-portrait .tphone.app-immersive.on {
+  border-radius: 0 !important;
+}
