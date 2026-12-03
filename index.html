@@ -391,7 +391,7 @@ button {
 </head>
 <body>
 <div id="rotate-hint"><i></i><div>ROTATE YOUR PHONE<br>TO LANDSCAPE</div></div>
-<script>try{var so=screen.orientation;if(so&&so.lock){var lk=function(){so.lock("landscape").catch(function(){})};lk();document.addEventListener("pointerdown",lk,{once:true})}}catch(e){}</script>
+<script>try{var so=screen.orientation;if(so&&so.lock){var lk=function(){if(window.__ph3d_phoneOpen)return;so.lock("landscape").catch(function(){})};lk();document.addEventListener("pointerdown",lk,{once:true});document.addEventListener("visibilitychange",function(){if(!document.hidden)lk()})}}catch(e){}</script>
 <div id="ct-splash" role="img" aria-label="Clinton Tech presents">
   <svg viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">
     <defs><linearGradient id="ctg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD60A"/><stop offset="1" stop-color="#FF5C00"/></linearGradient></defs>
@@ -521,8 +521,8 @@ setTimeout(hide,8000);el.addEventListener("click",hide);})();
     <h3>How do you want to travel?</h3>
     <div class="sub" id="mSub">TO PLEASURE PARK</div>
     <div class="opts">
-      <div class="opt" data-mode="car"><div class="ico mode-ico" style="--ico:var(--i-car)"></div><div class="nm">CAR</div><div class="ds" id="carName">G-WAGON</div></div>
-      <div class="opt" data-mode="bike"><div class="ico mode-ico" style="--ico:var(--i-bike)"></div><div class="nm">BIKE</div><div class="ds">SUPERSPORT</div></div>
+      <div class="opt" data-mode="car"><div class="ico">🚗</div><div class="nm">CAR</div><div class="ds" id="carName">G-WAGON</div></div>
+      <div class="opt" data-mode="bike"><div class="ico">🏍️</div><div class="nm">BIKE</div><div class="ds">SUPERSPORT</div></div>
     </div>
     <button class="cancel" id="mCancel">CANCEL</button>
   </div>
