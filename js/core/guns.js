@@ -640,6 +640,7 @@ export class Gun {
     } else { muzzleWorld.copy(origin); }
     this._spawnFlash(muzzleWorld);
     Sfx.gunshot(this.type, muzzleWorld.x, muzzleWorld.z);
+    try { window.__ph3d_lastShotAt = performance.now(); window.__ph3d_lastShotXZ = { x: muzzleWorld.x, z: muzzleWorld.z }; } catch (e) {}
     if (this.type !== "shotgun") this._spawnCasing();
 
     // Interior shots stop at the first VISIBLE solid thing inside a registered collider.
