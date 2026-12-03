@@ -1307,7 +1307,7 @@ export const NPCs = {
 
     const px = npc.ctl.pos.x, pz = npc.ctl.pos.z;
     /* bullets already get a directional, floor-aware spray from ShotFX; keep the old omnidirectional burst for melee / other damage only */
-    if (!(opts && opts.info && opts.info.dir)) { try { Blood.spray(_scene, px, 1.2, pz, { count: 18, spread: 3 }); } catch (e) {} }
+    if (!(opts && opts.info && opts.info.bullet)) { try { Blood.spray(_scene, px, 1.2, pz, { count: 18, spread: 3 }); } catch (e) {} }
 
     const part = (opts && opts.part) || "torso";
     /* per-body-part reaction (head snap, chest fold, arm whip, knee buckle…) + maybe a dislocated limb */
@@ -1741,14 +1741,14 @@ export const NPCs = {
               Blood.splat(_scene, e.x, e.z, npc._deathY || 0);
               const sp = _getShooterPos();
               const near = !!sp && Math.hypot(sp.x - e.x, sp.z - e.z) < 12;
-              ShotFX.bodyDrop(_scene, e.x, npc._deathY || 0, e.z, e.strength, near);
+              ShotFX.bodyDrop(_scene, e.x, this._groundAt ? this._groundAt(e.x, e.z) : (npc._deathY || 0), e.z, e.strength, near);
             } catch (er) {}
-          });
+          }, this._groundAt ? ((x, z) => this._groundAt(x, z)) : null);
           if (rig) {
             Limp.step(rig, g, dt);
             if (!npc._limpKicked) { npc._limpKicked = true; try { DeathPhysics.limbs(npc, Limp); } catch (er) {} }
           }
-          if (done) { npc.state = "dead"; g.position.y = restY(npc._deathY || 0, 1) + 0; }
+          if (done) { npc.state = "dead"; g.position.y = restY(this._groundAt ? this._groundAt(g.position.x, g.position.z) : (npc._deathY || 0), 1); }
           continue;
         }
         const p = Math.min(1, npc.dyingPhase / 0.75);

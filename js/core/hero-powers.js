@@ -42,7 +42,15 @@ export const HeroPowers = {
       m.position.set(x, w.y + 20, z); ctx.scene.add(m);
       fx.push({ obj: m, t: 0, dur: 0.45, update(k) { m.material.opacity = 1 - k; m.scale.x = m.scale.z = 1 + k; } });
     };
-    const hit = (n, dmg, type) => { try { ctx.NPCs._onHit(n, dmg, type, { by: "player" }); } catch (e) {} };
+    /* damage is a share of the victim's own health (NPCs have ~220 hp now), and they are blown AWAY from the hero (ragdoll death uses the direction) */
+    const hit = (n, frac, type) => {
+      try {
+        const dx = n.ctl.pos.x - w.x, dz = n.ctl.pos.z - w.z, d = Math.hypot(dx, dz) || 1;
+        const mh = n.maxHp || 100;
+        ctx.NPCs._onHit(n, Math.max(1, mh * frac), type, { by: "player", part: "torso",
+          info: { dir: { x: dx / d, y: 0.25, z: dz / d }, point: { x: n.ctl.pos.x, y: (n.ctl.pos.y || 0) + 1.2, z: n.ctl.pos.z } } });
+      } catch (e) {}
+    };
     switch (costume) {
       case "hero_sentinel": {
         const b = new THREE.Mesh(new THREE.SphereGeometry(1.35, 20, 14), new THREE.MeshBasicMaterial({ color: P.color, transparent: true, opacity: 0.22, depthWrite: false }));
@@ -50,8 +58,8 @@ export const HeroPowers = {
         try { ctx.Combat.godUntil = performance.now() + 8000; } catch (e) {}
         active = "shield"; activeT = 8; break;
       }
-      case "hero_storm": { for (const n of near(14)) { bolt(n.ctl.pos.x, n.ctl.pos.z); hit(n, 60, "lightning"); } bolt(w.x, w.z + 1.5); try { ctx.CrashFX.shake(0.9, 0.6); ctx.CrashFX.flash("#bfeaff", 0.5, 0.3); } catch (e) {} break; }
-      case "hero_regent": { ring(16, 0.7); for (const n of near(16)) hit(n, 22, "pulse"); try { ctx.CrashFX.shake(0.7, 0.5); } catch (e) {} break; }
+      case "hero_storm": { for (const n of near(14)) { bolt(n.ctl.pos.x, n.ctl.pos.z); hit(n, 1.0, "lightning"); } bolt(w.x, w.z + 1.5); try { ctx.CrashFX.shake(0.9, 0.6); ctx.CrashFX.flash("#bfeaff", 0.5, 0.3); } catch (e) {} break; }
+      case "hero_regent": { ring(16, 0.7); for (const n of near(16)) hit(n, 0.42, "pulse"); try { ctx.CrashFX.shake(0.7, 0.5); } catch (e) {} break; }
       case "hero_titan": { w.vy = 22; w.onGround = false; w.y += 0.05; slam = true; active = "slam"; activeT = 6; break; }
       case "hero_shadow": { this.speedMul = 2.4; active = "sprint"; activeT = 6; ghost(ctx.character, 0.28); break; }
       case "hero_ace": { try { ctx.setFlight(true); } catch (e) {} active = "flight"; activeT = 25; break; }
@@ -72,7 +80,8 @@ export const HeroPowers = {
         const m = new THREE.Mesh(new THREE.RingGeometry(0.6, 1.0, 40), new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
         m.rotation.x = -Math.PI / 2; m.position.set(w.x, w.y + 0.08, w.z); ctx.scene.add(m);
         fx.push({ obj: m, t: 0, dur: 0.7, update(k) { m.scale.setScalar(1 + k * 12); m.material.opacity = 0.9 * (1 - k); } });
-        for (const n of ctx.NPCs.list) if (n && !n.dead && n.ctl && Math.hypot(n.ctl.pos.x - w.x, n.ctl.pos.z - w.z) < 12) { try { ctx.NPCs._onHit(n, 45, "slam", { by: "player" }); } catch (e) {} }
+        for (const n of ctx.NPCs.list) if (n && !n.dead && n.ctl && Math.hypot(n.ctl.pos.x - w.x, n.ctl.pos.z - w.z) < 12) { try { { const dx = n.ctl.pos.x - w.x, dz = n.ctl.pos.z - w.z, d = Math.hypot(dx, dz) || 1, mh = n.maxHp || 100;
+            ctx.NPCs._onHit(n, mh * 0.9, "slam", { by: "player", part: "torso", info: { dir: { x: dx / d, y: 0.3, z: dz / d }, point: { x: n.ctl.pos.x, y: (n.ctl.pos.y || 0) + 1.2, z: n.ctl.pos.z } } }); } } catch (e) {} }
         try { ctx.CrashFX.shake(1.4, 0.8); } catch (e) {}
         active = null; activeT = 0;
       }

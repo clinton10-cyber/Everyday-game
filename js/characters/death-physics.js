@@ -117,7 +117,7 @@ export const DeathPhysics = {
     return st;
   },
 
-  step(npc, dt, free, onLand) {
+  step(npc, dt, free, onLand, ground) {      /* ground(x,z) = terrain height (hills); omit on flat floors */
     const st = npc._dp, g = npc.group;
     if (!st || !g) return true;
     dt = clamp(dt || 1 / 60, 0.001, 0.05);
@@ -170,7 +170,9 @@ export const DeathPhysics = {
     _ax.set(st.fall.dx, 0, st.fall.dz);
     _qR.setFromAxisAngle(_ax, st.roll);
     g.quaternion.copy(_qR).multiply(_qF).multiply(_qY);
-    g.position.y = restY(npc._deathY || 0, ef) + st.yo;
+    /* on hills the body rests on the terrain under it, wherever the slide took it */
+    const gy = ground ? ground(g.position.x, g.position.z) : (npc._deathY || 0);
+    g.position.y = restY(gy, ef) + st.yo;
     npc.ctl.pos.x = g.position.x; npc.ctl.pos.z = g.position.z;
 
     const resting = st.landed && st.vh < 0.06 && Math.abs(st.omega) < 0.05 && st.yo <= 0.001 && Math.abs(st.spin) < 0.1;
