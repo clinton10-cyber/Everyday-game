@@ -156,7 +156,7 @@ export function buildSniper3D() {
 }
 
 /* ── Long-gun family: shared low-poly construction, distinct proportions ── */
-function buildLongGun3D(type) {
+export function buildLongGun3D(type) {
   const g = new THREE.Group();
   const metal = new THREE.MeshStandardMaterial({ color: 0x303944, roughness: 0.42, metalness: 0.78 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x171b20, roughness: 0.82, metalness: 0.12 });
@@ -186,6 +186,39 @@ function buildLongGun3D(type) {
   }
   g.userData.muzzleLocal = new THREE.Vector3(0,0.025,0.42+dims.barrel);
   return g;
+}
+
+
+/* ── NPC helpers: random sidearm mesh + permanent ADS aim pose ── */
+export function buildNpcGunMesh(type) {
+  const t = type || "pistol";
+  if (t === "pistol") return buildPistol3D();
+  if (t === "sniper") return buildSniper3D();
+  return buildLongGun3D(t);
+}
+
+/** Force a character rig into a two-handed aimed stance for `type`. */
+export function applyNpcAimPose(rig, type) {
+  if (!rig) return;
+  const sets = GUN_STANCE[type] || GUN_STANCE.pistol;
+  if (!sets || !sets.ads) return;
+  const pitch = 0; /* look level */
+  const pp = stanceSample(sets.ads.idle || sets.ads.move, pitch);
+  const pose = poseFromP(pp);
+  applyPose(rig, pose);
+  try {
+    if (rig.hips && pp[12] != null) rig.hips.rotation.y += pp[12] * 0.65;
+  } catch (e) {}
+}
+
+export function pickNpcGunType(role) {
+  const r = String(role || "");
+  if (r === "police" || r === "warden") {
+    const pool = ["pistol", "pistol", "smg", "rifle", "shotgun"];
+    return pool[(Math.random() * pool.length) | 0];
+  }
+  const pool = ["pistol", "pistol", "pistol", "smg", "rifle", "shotgun", "sniper"];
+  return pool[(Math.random() * pool.length) | 0];
 }
 
 /* ── Runtime config ─────────────────────────────────────────── */
