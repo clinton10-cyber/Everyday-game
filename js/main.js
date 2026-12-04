@@ -422,7 +422,7 @@ window.addEventListener("pointerdown", () => {
 /* ── Player death fall animation (started by Combat.damage) ── */
 (function playerDeathLoop() {
   const d = window.__ph3d_playerDeath;
-  if (d && d.tp && d.tp.avatar && d.tp.rig) {
+  if (d && d.tp && d.tp.avatar && d.tp.rig) try {
     const now = performance.now();
     const dt = Math.min(0.05, d.last ? (now - d.last) / 1000 : 0.016);
     d.last = now; d.phase += dt;
@@ -440,7 +440,7 @@ window.addEventListener("pointerdown", () => {
     poseFall(av, d.fall, d.yaw, ef, d.dir * 0.3);
     av.position.y = restY(d.floorY, ef) + 0.10 * Math.sin(Math.PI * Math.min(1, p * 1.2)) * (1 - ef) + bounce;
     Limp.step(rig, av, dt);                                    /* joints are dead weight, not posed */
-  }
+  } catch (e) { console.warn("[death-fall]", e); window.__ph3d_playerDeath = null; }
   requestAnimationFrame(playerDeathLoop);
 })();
 
@@ -462,7 +462,7 @@ window.addEventListener("ph3d:player-dead", async () => {
     try { const d = window.__ph3d_playerDeath; if (d && d.tp && d.tp.avatar) { d.tp.avatar.rotation.x = 0; d.tp.avatar.rotation.z = 0; } } catch (e) {}
     try { const d = window.__ph3d_playerDeath; if (d && d.tp && d.tp.rig) Limp.release(d.tp.rig); } catch (e) {}
     window.__ph3d_playerDeath = null;
-    router.go("interior", { id: "hospital" });
+    try { await router.go("interior", { id: "hospital" }); } catch (e) { console.warn("[hospital]", e); try { router.go("city"); } catch (_) {} }
 
     setTimeout(() => {
       ui.fadeOut();
@@ -471,8 +471,9 @@ window.addEventListener("ph3d:player-dead", async () => {
     }, 1200);
 
   } catch (e) {
+    console.warn("[player-dead]", e);
     window.__ph3d_is_dying = false;
-    router.ui.fadeOut();
+    try { router.ui.fadeOut(); } catch (_) {}
   }
 });
 
