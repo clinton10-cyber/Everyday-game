@@ -670,17 +670,20 @@ export class Phone{
   /* ── open / close ───────────────────────────────────── */
 
   /* Portrait launcher while phone is open; landscape for the open-world game. */
-  _setPhonePortrait(on) {
+    _setPhonePortrait(on) {
+    /* Phone UI is portrait-shaped; the *device* stays landscape so the
+       "ROTATE YOUR PHONE TO LANDSCAPE" overlay never appears. */
     try {
       document.documentElement.classList.toggle("ph3d-phone-portrait", !!on);
       document.body.classList.toggle("ph3d-phone-portrait", !!on);
     } catch (e) {}
     try {
+      if (on) return;   /* do not lock portrait — that fights the game */
       const so = screen.orientation;
-      if (!so || !so.lock) return;
-      const mode = on ? "portrait" : "landscape";
-      const alt = on ? "portrait-primary" : "landscape-primary";
-      Promise.resolve(so.lock(mode)).catch(() => so.lock(alt).catch(() => {}));
+      if (so && so.lock) {
+        Promise.resolve(so.lock("landscape")).catch(() =>
+          so.lock("landscape-primary").catch(() => {}));
+      }
     } catch (e) {}
   }
 
