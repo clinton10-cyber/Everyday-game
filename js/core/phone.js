@@ -682,7 +682,7 @@ export class Phone{
       const alt = on ? "portrait-primary" : "landscape-primary";
       Promise.resolve(so.lock(mode)).catch(() => so.lock(alt).catch(() => {}));
     } catch (e) {}
-  },
+  }
 
   toggle(){ this.visible ? this.hide() : this.show(); }
 

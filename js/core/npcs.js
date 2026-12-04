@@ -1782,7 +1782,7 @@ export const NPCs = {
   },
 
   tick(dt, playerX, playerZ) {
-    try { this._tickArmedGuns(dt, px, pz); } catch (e) { console.warn('[npc-guns]', e); }
+    try { this._tickArmedGuns(dt, playerX, playerZ); } catch (e) { console.warn('[npc-guns]', e); }
 
     const _all = _aabbs; _aabbsAll = _all;
     try { return this._tickInner(dt, playerX, playerZ); }
