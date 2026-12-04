@@ -4,10 +4,15 @@ name: Build Windows EXEs (all grades) and publish release
 #   standard  Windows 10/11 64-bit
 #   lite      weak PCs, Windows 10/11 (64-bit and 32-bit)
 #   legacy    Windows 7 / 8 / 8.1 and old 32-bit PCs (Electron 22), 64-bit and 32-bit
+# Every push to main publishes a GitHub Release (build-<n>); v* tags publish a normal release.
 # See WINDOWS-RELEASE.md for which file to download.
 
 on:
   push:
+    branches:
+      - main
+    paths-ignore:
+      - '**.md'
     tags:
       - 'v*'
   workflow_dispatch:
@@ -54,7 +59,7 @@ jobs:
   publish:
     name: Publish GitHub Release
     needs: build-windows
-    if: startsWith(github.ref, 'refs/tags/')
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - name: Download every build
@@ -66,5 +71,10 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          # Pushes to main get their own release "build-<run number>"; v* tags keep their tag name.
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('build-{0}', github.run_number) }}
+          name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('Windows build {0} ({1})', github.run_number, github.sha) }}
+          target_commitish: ${{ github.sha }}
+          prerelease: ${{ !startsWith(github.ref, 'refs/tags/') }}
           generate_release_notes: true
           files: dist/*.exe

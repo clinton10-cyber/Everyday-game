@@ -62,3 +62,7 @@ git push origin v1.0.0
 ```
 
 The **Build Windows EXEs (all grades) and publish release** workflow builds every grade and architecture (5 builds, installer + portable each) and attaches them to the GitHub Release for that tag. It can also be started manually from the Actions tab; a manual run builds downloadable workflow artifacts.
+
+## Automatic releases
+
+Every push to `main` (except Markdown-only changes) builds all Windows grades in GitHub Actions and publishes them as a GitHub Release named `build-<run number>` (marked pre-release). Pushing a `v*` tag publishes a normal release instead. Find them under the repo's **Releases** page.
