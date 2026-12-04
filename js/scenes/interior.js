@@ -391,9 +391,6 @@ function fallbackScene(router, title, message, id) {
   });
 
   /* Fallback room also gets a single walker so it's not empty */
-  try {
-    const { spawnInteriorNPCs } = require ? null : null;
-  } catch (e) {}
   setTimeout(async () => {
     try {
       const { spawnInteriorNPCs } = await import("../core/interior-npcs.js");
