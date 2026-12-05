@@ -2174,7 +2174,7 @@ try {
       walkRunBtn.style.display = (mode === "walk") ? "block" : "none";
       walkJumpBtn.style.display = (mode === "walk") ? "block" : "none";
       walkFlyBtn.style.display = (mode === "walk") ? "block" : "none";
-      { const hc = Wardrobe.config && Wardrobe.config.costume, hp = mode === "walk" && HeroPowers.powerFor(hc); heroBtn.style.display = hp ? "block" : "none";
+      { const hc = Wardrobe.config && Wardrobe.config.costume, hp = mode === "walk" && HeroPowers.powerFor(hc); heroBtn.style.display = hp ? "block" : "none"; if (!hp) { try { HeroPowers.clearIfIdle(); } catch (e) {} }
         if (hp) { const c = HeroPowers.cooldown(); heroBtn.textContent = hp.icon + " " + (c > 0 ? Math.ceil(c) + "s" : hp.name.toUpperCase()); heroBtn.style.opacity = c > 0 ? 0.55 : 1; } }
       if (mode !== "walk" && jet.on) { jet.on = false; jet.thrust = false; walkFlyBtn.classList.remove("is-on"); walkFlyBtn.textContent = "JETPACK"; }
       hornBtn.style.display = (mode === "drive") ? "block" : "none";
