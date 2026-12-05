@@ -98,6 +98,8 @@ export const HeroPowers = {
       if (f.t >= f.dur) { f.obj.parent && f.obj.parent.remove(f.obj); f.obj.geometry && f.obj.geometry.dispose(); f.obj.material && f.obj.material.dispose(); fx.splice(i, 1); }
     }
   },
+  /* called every frame while no hero power applies (suit removed / driving): clear anything still running */
+  clearIfIdle() { if (this.speedMul !== 1 || active || ghosted || ghostT > 0 || fx.length) { this.reset(); ghostT = 0; try { const g = window.__ph3d_combat; if (g) g.godUntil = 0; } catch (e) {} } },
   reset() { cd = 0; active = null; slam = false; this.speedMul = 1; unghost(); for (const f of fx) f.obj.parent && f.obj.parent.remove(f.obj); fx.length = 0; },
 };
 
