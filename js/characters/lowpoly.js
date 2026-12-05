@@ -164,10 +164,13 @@ function buildBase(root, rig, config, mats) {
   neck.position.y = 0.40;
   spine.add(neck);
   rig.neck = neck;
-  mk(bone(0.052, 0.060, 0.10, 8), M.skin, neck);
+  /* thicker, longer neck that flares into the shoulders (the old one was a thin stub hidden by the collar) */
+  mk(bone(0.052, 0.068, 0.22, 12), M.skin, neck, 0, 0.13, 0);
+  const trap = (s) => { const t = mk(sphere(0.07, 10, 7), M.skin, neck, s * 0.085, -0.075, -0.006); t.scale.set(1.35, 0.6, 1.0); t.rotation.z = -s * 0.35; };
+  trap(-1); trap(1);
 
   const head = new THREE.Group();
-  head.position.y = 0.11;
+  head.position.y = 0.16;
   neck.add(head);
   rig.head = head;
 
