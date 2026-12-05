@@ -26,7 +26,7 @@ const id = q.get("hero") || "skyswing", yaw = +(q.get("yaw") || 0) * Math.PI / 1
 
 const cfg = JSON.parse(JSON.stringify(Wardrobe.config));
 cfg.costume = id === "none" ? null : id; cfg.costumeColor = null; cfg.costumeColor2 = null;
-if (look === "classic") cfg.bodyStyle = "classic";
+if (look === "classic") { cfg.bodyStyle = "classic"; cfg.look = "classic"; }
 const C = buildCharacter(cfg);
 scene.add(C.root);
 const ctl = { rig: C.rig, pos: { x: 0, z: 0 }, yaw: 0, state: "standing", vel: { x: 0, y: 0, z: 0 }, onGround: true, _guard: false };
