@@ -664,6 +664,9 @@ export class ThirdPersonControls {
 
   _ensureScopeEl() {
     if (this._scopeEl && this._scopeEl.parentNode) return this._scopeEl;
+    /* a previous controller instance (scene change / respawn) may have left its overlay in the page:
+       remove every stale copy so none can stay stuck on screen */
+    try { document.querySelectorAll("#ph3d-scope").forEach((n) => n.remove()); } catch (e) {}
     const el = document.createElement("div");
     el.id = "ph3d-scope";
     el.style.cssText = "position:fixed;inset:0;z-index:28;pointer-events:none;display:none;";
@@ -1774,6 +1777,9 @@ _updateCamera(dt, snap) {
   const baseY = flyCam ? (this._jetBase || 0) : (this.floorY || 0);
   const TALL = flyCam ? 1e3 : 3;
   const gunOut = this._isGunWeapon();
+  /* aim can never outlive its reason: no gun in hand, seated, downed -> drop it (also removes the scope overlay) */
+  if (this.aiming && (!gunOut || (this.state !== "standing" && this.state !== "crouching") || (window.__ph3d_combat && window.__ph3d_combat.downed))) this.setAiming(false);
+  else if (!this.aiming && this._scopeEl && this._scopeEl.style.display !== "none") this._scopeEl.style.display = "none";
 
   this.cameraMode = "third"; /* first-person removed */
   const firstPerson = false;
@@ -2068,6 +2074,7 @@ _updateCamera(dt, snap) {
 }
 
   dispose() {
+    try { if (this._scopeEl) this._scopeEl.remove(); document.querySelectorAll("#ph3d-scope").forEach((n) => n.remove()); this._scopeEl = null; this.aiming = false; this._adsZoom = 0; } catch (e) {}
     try { document.body.classList.remove("gun-out"); } catch (e) {}   /* never leave the compact gun HUD behind (it hid the city buttons) */
     try { this._speedFx && this._speedFx.dispose(); } catch (e) {}
     this._releaseSeat();
