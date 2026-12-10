@@ -1190,8 +1190,11 @@ export const NPCs = {
   },
 
 
-  /* Sparse armed civilians / police: when the player is shooting nearby, some of them
-     return fire. Spread means stray rounds can wound an innocent bystander. */
+  /* Armed NPC return fire.
+     Fix (self-HP drain): civilians no longer open fire just because the player shot nearby.
+     They only return fire after *they* were hit. Police may still respond to nearby gunfire,
+     but with higher thresholds, more misses, and clear "Under fire" feedback so it does not
+     feel like the player's own shot is damaging them. */
   _tickArmedGuns(dt, px, pz) {
     const last = window.__ph3d_lastShotAt || 0;
     const recent = performance.now() - last < 7000;
@@ -1206,7 +1209,6 @@ export const NPCs = {
     } catch (e) {}
     if (!player) player = { x: px, z: pz };
 
-    
     for (const npc of this.list) {
       if (!npc || npc.dead || !npc.armed || !npc.ctl) continue;
       if (npc.state === "wrestled" || npc.state === "sitting" || npc._fly) continue;
@@ -1216,27 +1218,32 @@ export const NPCs = {
       const dist = Math.hypot(dx, dz);
       if (dist > 42 || dist < 2.0) continue;
 
-      if (recent && dist < 36) npc._gunAggro = Math.min(3, (npc._gunAggro || 0) + dt * 0.6);
-      if (npc._hitAt && performance.now() - npc._hitAt < 14000) npc._gunAggro = Math.max(npc._gunAggro || 0, 2.2);
-
       const police = npc.role === "police" || npc.role === "warden";
-      if (!police && (npc._gunAggro || 0) < 1.15) continue;
-      if (police && (npc._gunAggro || 0) < 0.4 && !recent) continue;
+      const wasHit = npc._hitAt && performance.now() - npc._hitAt < 14000;
+
+      /* Civilians: only aggro if they were personally shot. Police: slow aggro from nearby shots. */
+      if (wasHit) npc._gunAggro = Math.max(npc._gunAggro || 0, 2.2);
+      else if (police && recent && dist < 28) npc._gunAggro = Math.min(3, (npc._gunAggro || 0) + dt * 0.25);
+      else if (!police) continue; /* unharmed civilian never opens fire on player shooting nearby */
+
+      if (!police && (npc._gunAggro || 0) < 1.8) continue;
+      if (police && (npc._gunAggro || 0) < 1.0 && !wasHit) continue;
       if (npc._gunCd > 0) continue;
       if (npc.state === "flee" && !police) continue;
 
-      npc._gunCd = police ? 0.5 + Math.random() * 0.4 : 0.95 + Math.random() * 0.75;
+      npc._gunCd = police ? 0.85 + Math.random() * 0.55 : 1.15 + Math.random() * 0.9;
       try { Sfx.gunshot(npc.gunType || "pistol", npc.ctl.pos.x, npc.ctl.pos.z); } catch (e) {}
 
-      const spread = 0.10 + Math.random() * 0.18;
+      const spread = 0.14 + Math.random() * 0.22;
       let fx = dx / (dist || 1) + (Math.random() - 0.5) * spread;
       let fz = dz / (dist || 1) + (Math.random() - 0.5) * spread;
       const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl;
 
       let hitNpc = null, hitT = 1e9, hitPlayer = false;
       const maxR = 48;
-      /* player hit chance drops with range */
-      const playerMiss = Math.random() < (0.32 + dist * 0.012);
+      /* Much higher miss chance so random return fire is rare; wasHit NPCs aim better */
+      const missBase = wasHit ? 0.45 : 0.62;
+      const playerMiss = Math.random() < (missBase + dist * 0.014);
       if (!playerMiss) { hitPlayer = true; hitT = dist; }
 
       for (const other of this.list) {
@@ -1250,10 +1257,15 @@ export const NPCs = {
       }
 
       if (hitPlayer) {
-        try { Combat.damage(10 + ((Math.random() * 12) | 0), "npc_gun"); } catch (e) {}
+        try {
+          Combat.damage(8 + ((Math.random() * 10) | 0), "npc_gun");
+          try {
+            const phone = window.__ph3d_phone;
+            if (phone && phone._toast) phone._toast(police ? "Police returning fire!" : "Under fire!");
+          } catch (_) {}
+        } catch (e) {}
         try { npc.yawTarget = Math.atan2(dx, dz); } catch (e) {}
       } else if (hitNpc) {
-        /* stray bullet hits an innocent (or another armed person) */
         try {
           const dmg = 18 + ((Math.random() * 22) | 0);
           if (hitNpc._tgt) hitNpc._tgt.hp = Math.max(0, (hitNpc._tgt.hp != null ? hitNpc._tgt.hp : hitNpc.hp) - dmg);
