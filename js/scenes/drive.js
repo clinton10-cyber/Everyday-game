@@ -2263,7 +2263,7 @@ try {
           const camDist = 7.5, camH = 3.2;
           const cx = carPos.x - Math.sin(heading + cameraYaw) * camDist;
           const cz = carPos.z - Math.cos(heading + cameraYaw) * camDist;
-          camera.position.lerp(new THREE.Vector3(cx, carPos.y + camH, cz), Math.min(1, dt * 8));
+          camera.position.lerp(new THREE.Vector3(cx, carPos.y + camH, cz), Math.min(1, dt * 3.5));
           camera.lookAt(carPos.x, carPos.y + 1.2, carPos.z);
         } catch (e) {}
         window.__ph3d_player = walker;
@@ -2358,7 +2358,7 @@ try {
           const camH = cy + 4.5 + jetPitch * 6;
           const cx = carPos.x - Math.sin(heading + cameraYaw) * camDist;
           const cz = carPos.z - Math.cos(heading + cameraYaw) * camDist;
-          camera.position.lerp(new THREE.Vector3(cx, camH, cz), Math.min(1, dt * 6));
+          camera.position.lerp(new THREE.Vector3(cx, camH, cz), Math.min(1, dt * 3.2));
           camera.lookAt(carPos.x, cy + 1.2, carPos.z);
 
           if (hudEl) hudEl.textContent = Math.round(speed * 3.6) + " km/h · ALT " + Math.round(cy - GEAR - gnd) + " m" + (jetAir ? "" : (speed >= VR * 0.9 ? " · CLIMB ▲ TO TAKE OFF" : " · ON GROUND"));
@@ -2539,7 +2539,7 @@ try {
         if (_camKick > 0.02) { camera.position.y += Math.sin(t * 70) * 0.06 * _camKick; camera.position.x += Math.cos(t * 63) * 0.05 * _camKick; }
         _camL.set(carPos.x + _cf.x * (4.5 + sk * 4), carY + _susY + 1.2, carPos.z + _cf.z * (4.5 + sk * 4));
         camera.up.set(0, 1, 0);
-        camera.lookAt(_camL);
+        camera.lookAt(window.__ph3d_camLook);
 
         if (hudEl) {
           let hud = Math.round(Math.abs(speed) * 3.6) + " km/h";

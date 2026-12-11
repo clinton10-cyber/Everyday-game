@@ -36,6 +36,7 @@ const DEFAULTS = {
   fov:                  90,      /* horizontal degrees, CoD style */
   adultConsent:         false,   /* player confirmed they are 18+ and opt in to mature content (default OFF) */
   adultConsentAt:       0,       /* timestamp of that confirmation */
+  orientation:          "landscape", /* "landscape" | "portrait" | "auto" — screen lock preference */
 };
 
 function load() {
@@ -137,6 +138,9 @@ export const Settings = {
         case "hideOnScreenHints":
           document.documentElement.classList.toggle("ph3d-hide-hints", !!value);
           break;
+        case "orientation":
+          this._applyOrientation(value);
+          break;
         default: break;
       }
     } catch (e) {}
@@ -174,6 +178,60 @@ export const Settings = {
     const r = document.documentElement;
     r.classList.remove("ph3d-theme-dark", "ph3d-theme-sunset", "ph3d-theme-forest");
     r.classList.add("ph3d-theme-" + t);
+  },
+
+  /* Screen orientation preference (landscape / portrait / auto).
+     Uses screen.orientation.lock when the browser allows it (usually after a user gesture
+     on installed PWAs). Updates the rotate-hint and body classes for layout. */
+  _applyOrientation(mode) {
+    const m = (mode === "portrait" || mode === "auto") ? mode : "landscape";
+    const r = document.documentElement;
+    r.classList.remove("ph3d-orient-landscape", "ph3d-orient-portrait", "ph3d-orient-auto");
+    r.classList.add("ph3d-orient-" + m);
+    window.__ph3d_orientPref = m;
+
+    const hint = document.getElementById("rotate-hint");
+    if (hint) {
+      if (m === "auto") {
+        hint.style.display = "none";
+      } else if (m === "portrait") {
+        hint.querySelector("div") && (hint.querySelector("div").innerHTML = "ROTATE YOUR PHONE<br>TO PORTRAIT");
+        /* hide when already portrait; show only if device is landscape while user prefers portrait */
+        const isPortrait = window.matchMedia && window.matchMedia("(orientation: portrait)").matches;
+        hint.style.display = isPortrait ? "none" : "";
+      } else {
+        hint.querySelector("div") && (hint.querySelector("div").innerHTML = "ROTATE YOUR PHONE<br>TO LANDSCAPE");
+        const isLandscape = window.matchMedia && window.matchMedia("(orientation: landscape)").matches;
+        hint.style.display = isLandscape ? "none" : "";
+      }
+    }
+
+    const lockTo = m === "auto" ? null : m;
+    const tryLock = () => {
+      if (window.__ph3d_phoneOpen) return;
+      try {
+        const so = screen.orientation;
+        if (!so) return;
+        if (!lockTo) {
+          if (so.unlock) so.unlock();
+          return;
+        }
+        if (so.lock) so.lock(lockTo).catch(() => {});
+      } catch (e) {}
+    };
+    tryLock();
+    /* browsers often only allow lock after a gesture */
+    if (!window.__ph3d_orientGestureBound) {
+      window.__ph3d_orientGestureBound = true;
+      document.addEventListener("pointerdown", tryLock, { once: false, passive: true });
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) tryLock(); });
+      try {
+        const mq = window.matchMedia("(orientation: portrait)");
+        const onChange = () => this._applyOrientation(Settings.get("orientation") || "landscape");
+        if (mq.addEventListener) mq.addEventListener("change", onChange);
+        else if (mq.addListener) mq.addListener(onChange);
+      } catch (e) {}
+    }
   },
 
   _applyFps(on) {
@@ -308,6 +366,11 @@ export const SettingsUI = {
                 S.set("joystickSide", next);
                 tile.querySelector(".h-tile-s").textContent = next === "left" ? "Left" : "Right";
               },
+            },
+            {
+              icon: "phone", label: "Orientation",
+              sub: this._orientLabel(S.get("orientation")), keep: true,
+              onClick: (ev, tile) => this._cycleOrient(tile),
             },
             this._toggle("autoRun",              "Auto-run",       "run"),
             this._toggle("haptics",              "Haptics",        "phone"),
@@ -448,6 +511,7 @@ export const SettingsUI = {
   _qualityLabel(q)   { return q === "auto" ? "Auto" : q === "high" ? "High" : q === "medium" ? "Med" : q === "potato" ? "Minimum" : "Low"; },
   _timeLabel(t)      { return t === "night" ? "Night" : t === "auto" ? "Auto (real clock)" : "Day"; },
   _themeLabel(t)     { return t === "sunset" ? "Sunset" : t === "forest" ? "Forest" : "Dark"; },
+  _orientLabel(o)    { return o === "portrait" ? "Portrait" : o === "auto" ? "Auto (free rotate)" : "Landscape"; },
 
   _cycleQuality(tile) {
     const order = ["auto", "potato", "low", "medium", "high"];
@@ -468,6 +532,14 @@ export const SettingsUI = {
     const next  = order[(order.indexOf(Settings.get("theme")) + 1) % order.length];
     Settings.set("theme", next);
     tile.querySelector(".h-tile-s").textContent = this._themeLabel(next);
+  },
+
+  _cycleOrient(tile) {
+    const order = ["landscape", "portrait", "auto"];
+    const cur = Settings.get("orientation") || "landscape";
+    const next = order[(order.indexOf(cur) + 1) % order.length];
+    Settings.set("orientation", next);
+    tile.querySelector(".h-tile-s").textContent = this._orientLabel(next);
   },
 };
 

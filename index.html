@@ -391,7 +391,52 @@ button {
 </head>
 <body>
 <div id="rotate-hint"><i></i><div>ROTATE YOUR PHONE<br>TO LANDSCAPE</div></div>
-<script>try{var so=screen.orientation;if(so&&so.lock){var lk=function(){if(window.__ph3d_phoneOpen)return;so.lock("landscape").catch(function(){})};lk();document.addEventListener("pointerdown",lk,{once:true});document.addEventListener("visibilitychange",function(){if(!document.hidden)lk()})}}catch(e){}</script>
+<script>
+/* Orientation preference from Settings (localStorage). Default landscape.
+   Settings UI can switch to portrait or auto; full apply runs once settings.js loads. */
+(function(){
+  var pref="landscape";
+  try{
+    var raw=localStorage.getItem("ph3d.settings.v1");
+    if(raw){var j=JSON.parse(raw);if(j&&(j.orientation==="portrait"||j.orientation==="auto"||j.orientation==="landscape"))pref=j.orientation;}
+  }catch(e){}
+  window.__ph3d_orientPref=pref;
+  document.documentElement.classList.add("ph3d-orient-"+pref);
+  var hint=document.getElementById("rotate-hint");
+  function syncHint(){
+    if(!hint)return;
+    if(pref==="auto"){hint.style.display="none";return;}
+    var portrait=window.matchMedia&&window.matchMedia("(orientation: portrait)").matches;
+    if(pref==="portrait"){
+      if(hint.querySelector("div"))hint.querySelector("div").innerHTML="ROTATE YOUR PHONE<br>TO PORTRAIT";
+      hint.style.display=portrait?"none":"";
+    }else{
+      if(hint.querySelector("div"))hint.querySelector("div").innerHTML="ROTATE YOUR PHONE<br>TO LANDSCAPE";
+      hint.style.display=portrait?"":"none";
+    }
+  }
+  syncHint();
+  try{
+    var so=screen.orientation;
+    if(so&&so.lock){
+      var lk=function(){
+        if(window.__ph3d_phoneOpen)return;
+        var p=window.__ph3d_orientPref||pref;
+        if(p==="auto"){try{if(so.unlock)so.unlock();}catch(e){}return;}
+        so.lock(p==="portrait"?"portrait":"landscape").catch(function(){});
+      };
+      lk();
+      document.addEventListener("pointerdown",lk,{once:true});
+      document.addEventListener("visibilitychange",function(){if(!document.hidden)lk();});
+    }
+  }catch(e){}
+  try{
+    var mq=window.matchMedia("(orientation: portrait)");
+    var on=function(){syncHint();};
+    if(mq.addEventListener)mq.addEventListener("change",on);else if(mq.addListener)mq.addListener(on);
+  }catch(e){}
+})();
+</script>
 <div id="ct-splash" role="img" aria-label="Clinton Tech presents">
   <svg viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">
     <defs><linearGradient id="ctg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD60A"/><stop offset="1" stop-color="#FF5C00"/></linearGradient></defs>
