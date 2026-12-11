@@ -1221,13 +1221,16 @@ export const NPCs = {
       const police = npc.role === "police" || npc.role === "warden";
       const wasHit = npc._hitAt && performance.now() - npc._hitAt < 14000;
 
-      /* Civilians: only aggro if they were personally shot. Police: slow aggro from nearby shots. */
+      /* Never return fire just because the player shot nearby.
+         HP must only drop when THIS npc was actually hit by the player. */
       if (wasHit) npc._gunAggro = Math.max(npc._gunAggro || 0, 2.2);
-      else if (police && recent && dist < 28) npc._gunAggro = Math.min(3, (npc._gunAggro || 0) + dt * 0.25);
-      else if (!police) continue; /* unharmed civilian never opens fire on player shooting nearby */
+      else {
+        /* decay leftover aggro; do not build from ambient gunshots */
+        if (npc._gunAggro) npc._gunAggro = Math.max(0, (npc._gunAggro || 0) - dt * 0.35);
+        continue;
+      }
 
-      if (!police && (npc._gunAggro || 0) < 1.8) continue;
-      if (police && (npc._gunAggro || 0) < 1.0 && !wasHit) continue;
+      if ((npc._gunAggro || 0) < 1.5) continue;
       if (npc._gunCd > 0) continue;
       if (npc.state === "flee" && !police) continue;
 
