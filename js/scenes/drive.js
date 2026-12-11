@@ -2260,7 +2260,7 @@ try {
           const camDist = 7.5, camH = 3.2;
           const cx = carPos.x - Math.sin(heading + cameraYaw) * camDist;
           const cz = carPos.z - Math.cos(heading + cameraYaw) * camDist;
-          camera.position.lerp(new THREE.Vector3(cx, carPos.y + camH, cz), Math.min(1, dt * 8));
+          camera.position.lerp(new THREE.Vector3(cx, carPos.y + camH, cz), Math.min(1, dt * 3.5));
           camera.lookAt(carPos.x, carPos.y + 1.2, carPos.z);
         } catch (e) {}
         window.__ph3d_player = walker;
@@ -2355,7 +2355,7 @@ try {
           const camH = cy + 4.5 + jetPitch * 6;
           const cx = carPos.x - Math.sin(heading + cameraYaw) * camDist;
           const cz = carPos.z - Math.cos(heading + cameraYaw) * camDist;
-          camera.position.lerp(new THREE.Vector3(cx, camH, cz), Math.min(1, dt * 6));
+          camera.position.lerp(new THREE.Vector3(cx, camH, cz), Math.min(1, dt * 3.2));
           camera.lookAt(carPos.x, cy + 1.2, carPos.z);
 
           if (hudEl) hudEl.textContent = Math.round(speed * 3.6) + " km/h · ALT " + Math.round(cy - GEAR - gnd) + " m" + (jetAir ? "" : (speed >= VR * 0.9 ? " · CLIMB ▲ TO TAKE OFF" : " · ON GROUND"));
@@ -2496,13 +2496,19 @@ try {
         const camHeading = heading + cameraYaw;
         _cf.set(Math.sin(camHeading), 0, Math.cos(camHeading));
         _cr.set(Math.cos(camHeading), 0, -Math.sin(camHeading));
-        const dist = 9.5 + Math.abs(speed) * 0.12;
+        /* smooth speed used for distance so hard braking/accel does not yank the camera */
+        if (typeof window.__ph3d_camSpd !== 'number') window.__ph3d_camSpd = Math.abs(speed);
+        window.__ph3d_camSpd += (Math.abs(speed) - window.__ph3d_camSpd) * Math.min(1, dt * 2.2);
+        const dist = 9.5 + window.__ph3d_camSpd * 0.10;
         const h = 3.6 + cameraPitch * 5.5;
         _camP.set(carPos.x - _cf.x * dist + _cr.x * 0.8, carY + h, carPos.z - _cf.z * dist + _cr.z * 0.8);
-        camera.position.lerp(_camP, Math.min(1, dt * 6));
+        /* softer follow (was dt*6) — less snappy pull-back when turning or braking */
+        camera.position.lerp(_camP, Math.min(1, dt * 3.2));
         _camL.set(carPos.x + _cf.x * 7, carY + 1.5, carPos.z + _cf.z * 7);
+        if (!window.__ph3d_camLook) window.__ph3d_camLook = _camL.clone();
+        window.__ph3d_camLook.lerp(_camL, Math.min(1, dt * 4.0));
         camera.up.set(0, 1, 0);
-        camera.lookAt(_camL);
+        camera.lookAt(window.__ph3d_camLook);
 
         if (hudEl) {
           let hud = Math.round(Math.abs(speed) * 3.6) + " km/h";
