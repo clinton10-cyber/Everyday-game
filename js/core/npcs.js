@@ -1230,6 +1230,9 @@ export const NPCs = {
       if (police && (npc._gunAggro || 0) < 1.0 && !wasHit) continue;
       if (npc._gunCd > 0) continue;
       if (npc.state === "flee" && !police) continue;
+      const _now = performance.now();
+      if (!npc._gunWake) npc._gunWake = _now + 900 + Math.random() * 900;      /* draws and aims first: no instant shot the moment you fire */
+      if (_now < npc._gunWake) continue;
 
       npc._gunCd = police ? 0.85 + Math.random() * 0.55 : 1.15 + Math.random() * 0.9;
       try { Sfx.gunshot(npc.gunType || "pistol", npc.ctl.pos.x, npc.ctl.pos.z); } catch (e) {}
@@ -1244,7 +1247,8 @@ export const NPCs = {
       /* Much higher miss chance so random return fire is rare; wasHit NPCs aim better */
       const missBase = wasHit ? 0.45 : 0.62;
       const playerMiss = Math.random() < (missBase + dist * 0.014);
-      if (!playerMiss) { hitPlayer = true; hitT = dist; }
+      const canHitPlayer = _now - (this._lastPlayerHitAt || 0) > 2200;          /* global cap, however many NPCs are shooting */
+      if (!playerMiss && canHitPlayer) { hitPlayer = true; hitT = dist; }
 
       for (const other of this.list) {
         if (!other || other === npc || other.dead || !other.ctl) continue;
@@ -1258,7 +1262,8 @@ export const NPCs = {
 
       if (hitPlayer) {
         try {
-          Combat.damage(8 + ((Math.random() * 10) | 0), "npc_gun");
+          this._lastPlayerHitAt = _now;
+          Combat.damage((police ? 6 : 5) + ((Math.random() * 5) | 0), "npc_gun");     /* 5-9 (police 6-10): a nuisance, not a death sentence */
           try {
             const phone = window.__ph3d_phone;
             if (phone && phone._toast) phone._toast(police ? "Police returning fire!" : "Under fire!");
@@ -1795,6 +1800,7 @@ export const NPCs = {
 
   tick(dt, playerX, playerZ) {
     try { this._tickArmedGuns(dt, playerX, playerZ); } catch (e) { console.warn('[npc-guns]', e); }
+    try { Blood.tick(dt); } catch (e) {}       /* every scene that runs NPCs animates their blood (Blood skips a 2nd tick in the same frame) */
 
     const _all = _aabbs; _aabbsAll = _all;
     try { return this._tickInner(dt, playerX, playerZ); }

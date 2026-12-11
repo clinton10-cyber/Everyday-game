@@ -695,6 +695,9 @@ const POLICE_MODEL_CORRECTION = -Math.PI / 2;
   const carPos = new THREE.Vector3();
   let heading = Math.PI;
   let speed = 0, steer = 0, wheelRot = 0;
+  /* GTA-style car feel: sprung body (pitch / roll / hop) + damped chase camera */
+  let _sp0 = 0, _susP = 0, _susPV = 0, _susR = 0, _susRV = 0, _susY = 0, _susYV = 0, _prevCarY = null, _camHS = null, _camKick = 0;
+  const _adiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
   let jetAir = false, jetPitch = 0, jetVy = 0;   /* SKYFURY flight state: in the air?, nose-up angle, vertical speed */
   let cameraYaw = 0, cameraPitch = 0.15;
 
@@ -781,7 +784,7 @@ const POLICE_MODEL_CORRECTION = -Math.PI / 2;
   const JET_SWIM_ANGLE = Math.PI / 2;   /* swimming pitches the body 90 degrees, head first; jetpack/wing flight uses the same angle */
   const jet = { on: false, thrust: false, fuel: 1, tilt: 0 };
   const jetVis = createJetpack();
-  const speedFx = createSpeedFx(camera, 62);   /* speed blur: vehicles and wing flight, anywhere in the world */
+  const speedFx = createSpeedFx(camera, 68);   /* speed blur: vehicles and wing flight, anywhere in the world */
   const walkerWeapons = new Weapons(weaponCtl);
   walker.weapons = walkerWeapons;
   window.__ph3d_weapons = walkerWeapons;
@@ -2436,8 +2439,22 @@ try {
         const pitch = Math.atan2(hBack - hFront, carSize.z);
         const roll  = Math.atan2(hRight - hLeft, carSize.x);
 
-        carRoot.position.set(carPos.x, carY, carPos.z);
-        carRoot.rotation.set(pitch, heading, -roll, "YXZ");
+        /* suspension: springs on pitch / roll / height. Throttle lifts the nose, braking dives it, steering rolls the body,
+           terrain drops and crashes make it hop, and it settles back like real dampers */
+        {
+          const sdt = Math.min(dt, 0.033);
+          const acc = Math.max(-80, Math.min(40, (speed - _sp0) / Math.max(sdt, 0.001))); _sp0 = speed;
+          if (acc < -45) { _susYV += Math.min(2.2, -acc * 0.03); _camKick = Math.min(1.5, _camKick + 0.6); }       /* sudden stop = hit something: bounce + camera jolt */
+          _susPV += (((-acc * 0.0042) - _susP) * 70 - _susPV * 8.5) * sdt; _susP += _susPV * sdt;
+          const lat = Math.max(-1, Math.min(1, steer)) * Math.min(1, Math.abs(speed) / 26);
+          _susRV += (((lat * 0.07) - _susR) * 60 - _susRV * 7.5) * sdt; _susR += _susRV * sdt;
+          if (_prevCarY != null) _susYV -= Math.max(-1, Math.min(1, carY - _prevCarY)) * 22;                       /* body lags terrain changes (bumps, crests) */
+          _prevCarY = carY;
+          _susYV += ((-_susY) * 95 - _susYV * 11) * sdt; _susY += _susYV * sdt;
+          _susY = Math.max(-0.14, Math.min(0.3, _susY)); _susP = Math.max(-0.12, Math.min(0.12, _susP)); _susR = Math.max(-0.12, Math.min(0.12, _susR));
+        }
+        carRoot.position.set(carPos.x, carY + _susY, carPos.z);
+        carRoot.rotation.set(pitch + _susP, heading, -roll + _susR, "YXZ");
 
         if (!RIDE) {
           /* driver stays locked to the seat (follows the car's pitch/roll) using THIS frame's car matrix */
@@ -2493,14 +2510,34 @@ try {
           }
         }
 
-        const camHeading = heading + cameraYaw;
-        _cf.set(Math.sin(camHeading), 0, Math.cos(camHeading));
-        _cr.set(Math.cos(camHeading), 0, -Math.sin(camHeading));
-        const dist = 9.5 + Math.abs(speed) * 0.12;
-        const h = 3.6 + cameraPitch * 5.5;
-        _camP.set(carPos.x - _cf.x * dist + _cr.x * 0.8, carY + h, carPos.z - _cf.z * dist + _cr.z * 0.8);
-        camera.position.lerp(_camP, Math.min(1, dt * 6));
-        _camL.set(carPos.x + _cf.x * 7, carY + 1.5, carPos.z + _cf.z * 7);
+        /* GTA-style chase camera: close and low so the car fills the frame next to the player, swings out behind it in turns,
+           widens the FOV with speed (speedFx), never dips under a hill, and jolts when you crash */
+        const tgtHead = heading + cameraYaw;
+        if (_camHS == null || Math.abs(_adiff(tgtHead, _camHS)) > 2.6) _camHS = tgtHead;
+        const spd = Math.abs(speed), sk = Math.min(1, spd / 45);
+        _camHS += _adiff(tgtHead, _camHS) * (1 - Math.exp(-dt * (3.2 + sk * 3.0)));          /* trails the car's heading a little */
+        _cf.set(Math.sin(_camHS), 0, Math.cos(_camHS));
+        _cr.set(Math.cos(_camHS), 0, -Math.sin(_camHS));
+        _camKick *= Math.exp(-dt * 5);
+        const dist = 5.7 + sk * 2.4 + _camKick * 0.5;
+        const h = 1.85 + sk * 0.45 + cameraPitch * 4.2;
+        _camP.set(carPos.x - _cf.x * dist, carY + _susY + h, carPos.z - _cf.z * dist);
+        {                                                                                     /* keep the whole car->camera line above the terrain */
+          const base = carY + 1.4; let need = _camP.y;
+          for (let k = 1; k <= 6; k++) {
+            const u = k / 6, gx = carPos.x + (_camP.x - carPos.x) * u, gz = carPos.z + (_camP.z - carPos.z) * u;
+            const yN = base + ((sampleTerrainMeshHeight(gx, gz) + 0.9) - base) / u;
+            if (yN > need) need = yN;
+          }
+          _camP.y = need;
+        }
+        const kxz = 1 - Math.exp(-dt * (9 + sk * 5)), ky = 1 - Math.exp(-dt * (_camP.y > camera.position.y ? 16 : 7));
+        camera.position.x += (_camP.x - camera.position.x) * kxz;
+        camera.position.z += (_camP.z - camera.position.z) * kxz;
+        camera.position.y += (_camP.y - camera.position.y) * ky;
+        camera.position.y = Math.max(camera.position.y, sampleTerrainMeshHeight(camera.position.x, camera.position.z) + 0.8);
+        if (_camKick > 0.02) { camera.position.y += Math.sin(t * 70) * 0.06 * _camKick; camera.position.x += Math.cos(t * 63) * 0.05 * _camKick; }
+        _camL.set(carPos.x + _cf.x * (4.5 + sk * 4), carY + _susY + 1.2, carPos.z + _cf.z * (4.5 + sk * 4));
         camera.up.set(0, 1, 0);
         camera.lookAt(_camL);
 
