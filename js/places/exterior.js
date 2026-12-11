@@ -5,6 +5,7 @@ import { addStreetLamp } from "../core/scene-lamps.js";
 import { PLACES } from "../core/registry.js";
 import { NPCs } from "../core/npcs.js";
 import { NpcTalk } from "../core/npc-talk.js";
+import { Blood } from "../core/blood.js";
 
 /* Which people hang around outside each kind of place (rest are pedestrians). */
 const EXTERIOR_CAST = {
@@ -237,6 +238,7 @@ export async function buildExterior(router, params) {
         NPCs.unstickAll(npcBoxes);
         NpcTalk.tick(dt);
       } catch (e) {}
+      try { Blood.tick(dt); } catch (e) {}      /* this scene never ticked blood: droplets froze */
     },
     dispose: () => {
       try { if (_talkKey) window.removeEventListener("keydown", _talkKey, { capture: true }); } catch (e) {}
