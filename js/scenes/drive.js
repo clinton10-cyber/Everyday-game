@@ -2383,8 +2383,14 @@ try {
         speed = Math.max(MAX_REV * _arrestMul, Math.min(MAX_SPEED * _arrestMul, speed));
 
         const steerInput = sL - sR;
-        steer += (steerInput * 0.55 - steer) * Math.min(1, dt * 8);
-        heading += steer * 0.55 * (speed / 8) * dt;
+        /* wheel lock eases in when you hold a button and snaps back to centre faster when you let go (visual wheels + body roll use `steer`) */
+        steer += (steerInput * 0.55 - steer) * Math.min(1, dt * (steerInput ? 7 : 11));
+        /* bicycle model: tight turns when slow, but grip limits the sideways acceleration so fast corners are wide arcs, not a spin */
+        const _L = Math.max(2.4, carSize.z * 0.62);                               /* wheelbase */
+        let _yawRate = speed * Math.tan((steer / 0.55) * 0.40) / _L;
+        const _wMax = Math.min(1.0, 13 / Math.max(Math.abs(speed), 1));          /* ~1.3 g grip limit (arcade), and never spin faster than ~57°/s */
+        _yawRate = Math.max(-_wMax, Math.min(_wMax, _yawRate));
+        heading += _yawRate * dt;
 
         let nx = carPos.x + Math.sin(heading) * speed * dt;
         let nz = carPos.z + Math.cos(heading) * speed * dt;
@@ -2518,7 +2524,7 @@ try {
         const tgtHead = heading + cameraYaw;
         if (_camHS == null || Math.abs(_adiff(tgtHead, _camHS)) > 2.6) _camHS = tgtHead;
         const spd = Math.abs(speed), sk = Math.min(1, spd / 45);
-        _camHS += _adiff(tgtHead, _camHS) * (1 - Math.exp(-dt * (3.2 + sk * 3.0)));          /* trails the car's heading a little */
+        _camHS += _adiff(tgtHead, _camHS) * (1 - Math.exp(-dt * (4.6 + sk * 3.0)));          /* trails the car's heading a little */
         _cf.set(Math.sin(_camHS), 0, Math.cos(_camHS));
         _cr.set(Math.cos(_camHS), 0, -Math.sin(_camHS));
         _camKick *= Math.exp(-dt * 5);
@@ -2543,7 +2549,7 @@ try {
         _camL.set(carPos.x + _cf.x * (4.5 + sk * 4), carY + _susY + 1.2, carPos.z + _cf.z * (4.5 + sk * 4));
         camera.up.set(0, 1, 0);
         if (!_camLSinit || _camLS.distanceToSquared(_camL) > 900) { _camLS.copy(_camL); _camLSinit = true; }  /* snap on first frame / after a teleport */
-        _camLS.lerp(_camL, Math.min(1, dt * 4.0));                                                              /* softened look target */
+        _camLS.lerp(_camL, Math.min(1, dt * 6.0));                                                              /* softened look target */
         camera.lookAt(_camLS);
 
         if (hudEl) {
