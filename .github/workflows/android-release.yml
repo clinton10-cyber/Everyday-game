@@ -137,7 +137,18 @@ jobs:
           public class MainActivity extends BridgeActivity {
             @Override public void onCreate(Bundle b) {
               super.onCreate(b);
+              WindowCompat.setDecorFitsSystemWindows(getWindow(), false);   /* draw behind status + nav bars */
+              getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
               goImmersive();
+              /* if a notification pull-down / keyboard / gesture brings the bars back, hide them again right away */
+              final android.view.View decor = getWindow().getDecorView();
+              decor.setOnSystemUiVisibilityChangeListener(new android.view.View.OnSystemUiVisibilityChangeListener() {
+                @Override public void onSystemUiVisibilityChange(int v) {
+                  if ((v & android.view.View.SYSTEM_UI_FLAG_FULLSCREEN) == 0) {
+                    decor.postDelayed(new Runnable() { @Override public void run() { goImmersive(); } }, 900);
+                  }
+                }
+              });
               try { getBridge().getWebView().addJavascriptInterface(new PHNative(), "PHNative"); } catch (Exception e) {}
             }
             /* JS: PHNative.savePhoto(base64, name, mime) -> saves into Pictures/Everyday in LIFEX */
