@@ -139,6 +139,15 @@ jobs:
               super.onCreate(b);
               WindowCompat.setDecorFitsSystemWindows(getWindow(), false);   /* draw behind status + nav bars */
               getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+              /* any gap (notch / camera side) is the game's dark colour, never white or black; bars transparent */
+              try {
+                final int bg = android.graphics.Color.parseColor("#0B110E");
+                getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(bg));
+                getWindow().setStatusBarColor(android.graphics.Color.TRANSPARENT);
+                getWindow().setNavigationBarColor(android.graphics.Color.TRANSPARENT);
+                if (Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
+                getBridge().getWebView().setBackgroundColor(bg);
+              } catch (Exception e) {}
               goImmersive();
               /* if a notification pull-down / keyboard / gesture brings the bars back, hide them again right away */
               final android.view.View decor = getWindow().getDecorView();
