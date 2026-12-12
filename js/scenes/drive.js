@@ -2443,8 +2443,11 @@ try {
            terrain drops and crashes make it hop, and it settles back like real dampers */
         {
           const sdt = Math.min(dt, 0.033);
-          const acc = Math.max(-80, Math.min(40, (speed - _sp0) / Math.max(sdt, 0.001))); _sp0 = speed;
-          if (acc < -45) { _susYV += Math.min(2.2, -acc * 0.03); _camKick = Math.min(1.5, _camKick + 0.6); }       /* sudden stop = hit something: bounce + camera jolt */
+          const dv = speed - _sp0;                                                                           /* speed change THIS frame */
+          const acc = Math.max(-80, Math.min(40, dv / Math.max(sdt, 0.001)));
+          /* a crash is a sudden one-frame drop in speed (braking only sheds ~1 m/s per frame, so it never counts) */
+          if (-dv > Math.max(4.5, Math.abs(_sp0) * 0.22)) { _susYV += Math.min(2.2, -dv * 0.12); _camKick = Math.min(1.5, _camKick + 0.7); }
+          _sp0 = speed;
           _susPV += (((-acc * 0.0042) - _susP) * 70 - _susPV * 8.5) * sdt; _susP += _susPV * sdt;
           const lat = Math.max(-1, Math.min(1, steer)) * Math.min(1, Math.abs(speed) / 26);
           _susRV += (((lat * 0.07) - _susR) * 60 - _susRV * 7.5) * sdt; _susR += _susRV * sdt;
