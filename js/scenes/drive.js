@@ -1867,7 +1867,7 @@ const POLICE_MODEL_CORRECTION = -Math.PI / 2;
   };
 
   const _cf = new THREE.Vector3(); const _cr = new THREE.Vector3();
-  const _camP = new THREE.Vector3(); const _camL = new THREE.Vector3();
+  const _camP = new THREE.Vector3(); const _camL = new THREE.Vector3(); const _camLS = new THREE.Vector3(); let _camLSinit = false;
   const _walkCamP = new THREE.Vector3();
   const _aimCamP = new THREE.Vector3();
 
@@ -2542,7 +2542,9 @@ try {
         if (_camKick > 0.02) { camera.position.y += Math.sin(t * 70) * 0.06 * _camKick; camera.position.x += Math.cos(t * 63) * 0.05 * _camKick; }
         _camL.set(carPos.x + _cf.x * (4.5 + sk * 4), carY + _susY + 1.2, carPos.z + _cf.z * (4.5 + sk * 4));
         camera.up.set(0, 1, 0);
-        camera.lookAt(window.__ph3d_camLook);
+        if (!_camLSinit || _camLS.distanceToSquared(_camL) > 900) { _camLS.copy(_camL); _camLSinit = true; }  /* snap on first frame / after a teleport */
+        _camLS.lerp(_camL, Math.min(1, dt * 4.0));                                                              /* softened look target */
+        camera.lookAt(_camLS);
 
         if (hudEl) {
           let hud = Math.round(Math.abs(speed) * 3.6) + " km/h";
