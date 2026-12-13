@@ -1,4 +1,9 @@
 export const PLACES = {
+  "estate": {
+    meta:     () => import("../places/estate/meta.js"),
+    exterior: () => import("../places/estate/exterior.js"),
+    interior: () => import("../places/estate/interior.js"),
+  },
   "nightclub": {
     meta:     () => import("../places/nightclub/meta.js"),
     exterior: () => import("../places/nightclub/exterior.js"),

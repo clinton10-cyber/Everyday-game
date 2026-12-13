@@ -1083,6 +1083,19 @@ function bMosque(x,z){
   collide(x, z, 32, 28, 26);
   scatterTrees(8, x, z, 30, 28, 0.9, 1.2);
 }
+function bEstate(x,z){
+  B.flat(x, 0.09, z, 120, 110, rgb('#5a7a46'));
+  B.flat(x, 0.10, z+8, 60, 8, rgb('#3b3c41'));
+  box(x, 0, z-14, 34, 10, 20, K.cream);
+  roof(x, 10, z-14, 37, 1.2, 23, rgb('#545a60'));
+  box(x-2, 11, z-16, 26, 7, 12, K.cream);
+  roof(x-2, 18, z-16, 29, 1, 15, rgb('#545a60'));
+  B.flat(x-26, 0.12, z+14, 18, 14, rgb('#3fa8c9'));
+  B.flat(x+38, 0.12, z-18, 22, 22, rgb('#3b3c41'));
+  cyl(x+38, 0, z-18, 8, 8, 0.2, 20, K.white);
+  box(x+38, 0.3, z-18, 3, 3, 3.5, rgb('#f3f6f8'));
+  B.flat(x-52, 0.12, z, 14, 100, rgb('#2f8ba8'));
+}
 function bVatican(x,z){
   B.flat(x, 0.09, z, 130, 120, rgb('#c9c6bb'));
   B.flat(x, 0.10, z+34, 84, 56, rgb('#dcd8cc'));
@@ -1395,6 +1408,7 @@ const PLACES = [
   ["church",       "Church",                  63,  -39, bChurch],
   ["mosque",       "Central Mosque",         -55,   25, bMosque],
   ["vatican",      "Vatican City",          -374, -201, bVatican],
+  ["estate",       "The Estate",            -410,   90, bEstate],
   ["statehouse",   "Statehouse",            -320,  -20, bStatehouse],
   ["classroom",    "Classroom",             -244,  206, bClassroom],
   ["computerlab",  "Computer Lab",          -215,  235, bComputerLab],
