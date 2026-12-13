@@ -857,6 +857,7 @@ const CAR_FRONT_CORRECTION = {
   scrappy:   0,
   nk250:     0,
   hoverboard: 0,
+  helicopter: 0,
 };
 
 /* ──────────────────────────────────────────────────────────────

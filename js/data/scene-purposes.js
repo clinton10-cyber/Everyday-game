@@ -37,6 +37,7 @@ export const SCENE_PURPOSES = {
   church:     { name: "Church", purpose: "worship", services: ["service", "wedding", "blessing"], links: [
     L("myhouse", "Take the family home"), L("city", "Back to the street", "door") ] },
   mosque:     { name: "Central Mosque", purpose: "worship", services: ["prayer", "lecture"], links: [ L("myhouse", "Head home") ] },
+  estate:     { name: "The Estate", purpose: "leisure", services: ["swim", "helipad", "yacht"], links: [ L("city", "Back to the street", "door") ] },
   vatican:    { name: "Vatican City", purpose: "worship", services: ["mass", "pilgrimage"], links: [ L("church", "Back to the parish", "taxi", 9000) ] },
   statehouse: { name: "State House", purpose: "government", services: ["audience", "permits"], links: [ L("govhouse", "Secretariat across the way") ] },
   classroom:  { name: "Primary School", purpose: "education", services: ["class", "exam"], links: [

@@ -18,6 +18,7 @@ import { buildVehicle as buildVehicleSimple } from "../vehicles/models.js";
 import { buildTaxi3D } from "../vehicles/taxi3d.js";
 import { buildScrappy3D } from "../vehicles/scrappy3d.js";
 import { buildSkyfury, updateSkyfuryThrottle } from "../vehicles/skyfury.js";
+import { buildHelicopter, updateHeliRotors } from "../vehicles/helicopter.js";
 import { addCarDoors, setDoorTarget, updateDoors, doorPoints, isDoorOpen } from "../vehicles/car-doors.js";
 import { buildCharacter, HIP_HEIGHT, attachPhone, liveApplyConfig } from "../characters/lowpoly.js";
 import { Wardrobe } from "../core/wardrobe.js";
@@ -591,7 +592,7 @@ const POLICE_MODEL_CORRECTION = -Math.PI / 2;
   }
 
   /* -------- car selection -------- */
-  const FRONT_CORRECTION = { nk250: 0, hoverboard: 0, skyfury: 0, gwagon: Math.PI, cybertruck: 0, rangerover: 0, mercedes: -Math.PI / 2, chiron: -Math.PI / 2, scrappy: 0 };
+  const FRONT_CORRECTION = { nk250: 0, hoverboard: 0, skyfury: 0, helicopter: 0, gwagon: Math.PI, cybertruck: 0, rangerover: 0, mercedes: -Math.PI / 2, chiron: -Math.PI / 2, scrappy: 0 };
   const MODELS_JS_CORRECTION = -Math.PI / 2;
   const model = (State.vehicle && State.vehicle.model) || "scrappy";
   let carMesh, frontCorrection;
@@ -604,6 +605,7 @@ const POLICE_MODEL_CORRECTION = -Math.PI / 2;
   else if (model === "bmw") { carMesh = buildBMW3D(State.vehicle.body, State.vehicle.rim); frontCorrection = MODELS_JS_CORRECTION; }
   else if (model === "chiron") { carMesh = buildChiron3D(State.vehicle.body, State.vehicle.rim); frontCorrection = FRONT_CORRECTION.chiron; }
   else if (model === "skyfury") { carMesh = buildSkyfury(State.vehicle.body || "#9aa7b4", State.vehicle.rim || "#27313d"); frontCorrection = FRONT_CORRECTION.skyfury; }
+  else if (model === "helicopter") { carMesh = buildHelicopter(State.vehicle.body || "#f3f6f8", State.vehicle.rim || "#123a5e"); frontCorrection = FRONT_CORRECTION.helicopter; }
   else { carMesh = buildVehicleSimple(model, State.vehicle.body, State.vehicle.rim, { riderless: true }) || buildTaxi(); frontCorrection = FRONT_CORRECTION[model] !== undefined ? FRONT_CORRECTION[model] : MODELS_JS_CORRECTION; }
 
   const carRoot = new THREE.Group();
@@ -620,7 +622,7 @@ const POLICE_MODEL_CORRECTION = -Math.PI / 2;
   for (const n of hiddenForBox) n.visible = true;
 
   /* Hinged doors on every car (not bikes / hoverboard) */
-  const IS_CAR = !["nk250", "hoverboard", "skyfury"].includes(model);
+  const IS_CAR = !["nk250", "hoverboard", "skyfury", "helicopter"].includes(model);
   if (IS_CAR) {
     try {
       addCarDoors(carMesh, { size: carSize, model });
@@ -652,13 +654,13 @@ const POLICE_MODEL_CORRECTION = -Math.PI / 2;
   });
 
   /* ── Bike / hoverboard: the PLAYER'S own avatar rides it; the vehicle itself is empty ── */
-  const RIDE = (model === "nk250" || model === "hoverboard" || model === "skyfury") ? model : null;
+  const RIDE = (model === "nk250" || model === "hoverboard" || model === "skyfury" || model === "helicopter") ? model : null;
   function mountRider() {
     if (!RIDE) return;
     const parent = RIDE === "hoverboard" ? ((carMesh.userData && carMesh.userData.hoverBoard) || carMesh) : carMesh;
     if (character.parent !== parent) parent.add(character);
     if (RIDE === "nk250") { character.position.set(0, 0.93 - HIP_HEIGHT, -0.3); character.rotation.set(0, 0, 0); }
-    else if (RIDE === "skyfury") {
+    else if (RIDE === "skyfury" || RIDE === "helicopter") {
       const s = (carMesh.userData && carMesh.userData.seatLocal) || { x: 0, y: 0.95, z: 1.35 };
       character.position.set(s.x, s.y - HIP_HEIGHT, s.z);
       character.rotation.set(0, 0, 0);
@@ -678,7 +680,7 @@ const POLICE_MODEL_CORRECTION = -Math.PI / 2;
       const sh = -(0.92 + 0.35 + tuck * 0.35);
       if (r.armL) { set(r.armL.shoulder, sh, 0, 0.12); set(r.armL.elbow, -0.15, 0, 0); }
       if (r.armR) { set(r.armR.shoulder, sh, 0, -0.12); set(r.armR.elbow, -0.15, 0, 0); }
-    } else if (RIDE === "skyfury") {
+    } else if (RIDE === "skyfury" || RIDE === "helicopter") {
       /* seated pilot: hands on stick/throttle, knees bent in cockpit */
       set(r.spine, 0.12, 0, 0); set(r.neck, -0.08, 0, 0); set(r.head, 0.05, 0, 0);
       for (const leg of [r.legL, r.legR]) if (leg) { set(leg.hip, -0.85, 0, 0); set(leg.knee, 1.35, 0, 0); set(leg.ankle, -0.45, 0, 0); }
@@ -698,6 +700,7 @@ const POLICE_MODEL_CORRECTION = -Math.PI / 2;
   /* GTA-style car feel: sprung body (pitch / roll / hop) + damped chase camera */
   let _sp0 = 0, _susP = 0, _susPV = 0, _susR = 0, _susRV = 0, _susY = 0, _susYV = 0, _prevCarY = null, _camHS = null, _camKick = 0;
   const _adiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
+  let heliVy = 0, heliTilt = 0, heliRoll = 0;   /* HELICOPTER flight state */
   let jetAir = false, jetPitch = 0, jetVy = 0;   /* SKYFURY flight state: in the air?, nose-up angle, vertical speed */
   let cameraYaw = 0, cameraPitch = 0.15;
 
@@ -1182,6 +1185,11 @@ const POLICE_MODEL_CORRECTION = -Math.PI / 2;
   function beginExitCar() {
     if (mode !== "drive" || carTransit) return;
     if (RIDE) {
+      if (RIDE === "helicopter") {
+        const _g = Math.max(0, sampleTerrainMeshHeight(carPos.x, carPos.z));
+        if ((carRoot.position.y || 0) > _g + 1.2) { try { window.__ph3d_phone && window.__ph3d_phone._toast("Land the helicopter before you get out"); } catch (e) {} return; }
+        heliVy = 0; heliTilt = 0; heliRoll = 0; carRoot.rotation.set(0, heading, 0, "YXZ");
+      }
       if (RIDE === "skyfury") {
         if (jetAir) { try { window.__ph3d_phone && window.__ph3d_phone._toast("Land the jet before you get out"); } catch (e) {} return; }
         if (Math.abs(speed) > 6) { try { window.__ph3d_phone && window.__ph3d_phone._toast("Stop the jet first"); } catch (e) {} return; }
@@ -2070,7 +2078,7 @@ const POLICE_MODEL_CORRECTION = -Math.PI / 2;
                model === "bmw" ? "M4" :
                model === "chiron" ? "CHIRON" :
                model === "nk250" ? "QLINK NK250" :
-               model === "hoverboard" ? "HOVERBOARD X-1" : model === "skyfury" ? "SKYFURY JET" : "G-WAGON"),
+               model === "hoverboard" ? "HOVERBOARD X-1" : model === "skyfury" ? "SKYFURY JET" : model === "helicopter" ? "HELICOPTER" : "G-WAGON"),
     hint: "",
     dispose: function () {
       try { _scopeEl.remove(); camera.zoom = 1; camera.updateProjectionMatrix(); } catch (_) {}
@@ -2153,7 +2161,7 @@ try {
       try { Weather.tick(dt); } catch (e) {}
       try { _propCuller.update(dt); } catch (e) {}
       try {
-        const flying = (mode === "drive" && model === "skyfury")
+        const flying = (mode === "drive" && (model === "skyfury" || model === "helicopter"))
           || (mode === "walk" && jet && jet.on && walker && !walker.onGround && !walker.ragdoll)
           || (camera.position.y > 22);
         _buildingCuller.update(dt, { flying, altitude: camera.position.y });
@@ -2169,7 +2177,8 @@ try {
       if (driveUIEl) driveUIEl.style.display = mode === "drive" ? "block" : "none";
       farSea.position.x = camera.position.x; farSea.position.z = camera.position.z;       /* the sea always reaches the horizon */
       const _pitchUI = document.getElementById("dr-pitch");
-      if (_pitchUI) _pitchUI.style.display = (mode === "drive" && model === "skyfury") ? "flex" : "none";
+      if (_pitchUI) _pitchUI.style.display = (mode === "drive" && (model === "skyfury" || model === "helicopter")) ? "flex" : "none";
+      if (model === "helicopter" && mode !== "drive") { try { updateHeliRotors(carMesh, 0, dt); } catch (e) {} }
 
       if (mode === "walk" && walker && window.__ph3d_playerActions) {
         try { window.__ph3d_playerActions.tick(walker, dt); } catch (e) {}
@@ -2278,6 +2287,66 @@ try {
            here used last frame's car matrix, so at speed the owner lagged behind and slid out) */
         carSitBtn.style.opacity = "0"; carSitBtn.style.pointerEvents = "none";
 
+
+        /* ── HELICOPTER: spin up the rotors, climb (R / Space / ▲), descend (F / Shift / ▼), fly with W/S, yaw with A/D ── */
+        if (model === "helicopter") {
+          let f = 0;
+          if (input.throttle || keys.KeyW || keys.ArrowUp) f += 1;
+          if (input.brake || keys.KeyS || keys.ArrowDown) f -= 1;
+          if (input.joyY) f = -input.joyY;
+          let yawIn = 0;
+          if (input.steerL || keys.KeyA || keys.ArrowLeft) yawIn -= 1;       /* +1 = turn RIGHT */
+          if (input.steerR || keys.KeyD || keys.ArrowRight) yawIn += 1;
+          if (input.joyX) yawIn = input.joyX;
+          let lift = 0;
+          if (keys.KeyR || keys.Space || input.pitchUp) lift += 1;
+          if (keys.KeyF || keys.ShiftLeft || input.pitchDown) lift -= 1;
+          f = Math.max(-1, Math.min(1, f)); yawIn = Math.max(-1, Math.min(1, yawIn));
+
+          const pow = updateHeliRotors(carMesh, 1, dt);
+          const ready = pow > 0.75;
+          let cy = carRoot.position.y;
+          const gnd = Math.max(0, sampleTerrainMeshHeight(carPos.x, carPos.z));
+          if (cy == null || !isFinite(cy)) cy = gnd;
+          const air = cy > gnd + 0.35;
+
+          const tgtV = ready ? (lift > 0 ? 15 : lift < 0 ? -12 : 0) : 0;
+          heliVy += (tgtV - heliVy) * Math.min(1, dt * 2.4);
+          cy += heliVy * dt;
+          if (cy <= gnd) {
+            if (heliVy < -9) { try { CrashFX.impact(carPos.x, gnd, carPos.z, { power: 0.7, color: _carHex() }); CrashFX.shake(0.7, 0.5); } catch (e) {} }
+            cy = gnd; heliVy = Math.max(0, heliVy);
+          }
+          if (cy > 900) { cy = 900; if (heliVy > 0) heliVy = 0; }
+
+          const MAXS = 75;
+          if (air) { speed += f * 32 * dt; speed -= speed * 0.35 * dt; }
+          else { speed -= speed * Math.min(1, dt * 4); }               /* skids on the ground: no taxiing */
+          speed = Math.max(-18, Math.min(MAXS, speed));
+          heading += -yawIn * (air ? 1.15 : 0.5) * (ready ? 1 : 0) * dt;
+          while (heading > Math.PI) heading -= Math.PI * 2;
+          while (heading < -Math.PI) heading += Math.PI * 2;
+
+          carPos.x += Math.sin(heading) * speed * dt; carPos.z += Math.cos(heading) * speed * dt;
+          { const wx = wrapFlight(carPos.x), wz = wrapFlight(carPos.z);
+            if (wx !== carPos.x || wz !== carPos.z) { camera.position.x += wx - carPos.x; camera.position.z += wz - carPos.z; carPos.x = wx; carPos.z = wz; } }
+
+          heliTilt += ((air ? speed / MAXS * 0.34 : 0) - heliTilt) * Math.min(1, dt * 3);     /* nose down when flying forward */
+          heliRoll += ((air ? yawIn * 0.35 : 0) - heliRoll) * Math.min(1, dt * 3);
+          carRoot.position.set(carPos.x, cy, carPos.z);
+          carRoot.rotation.set(heliTilt, heading, heliRoll, "YXZ");
+
+          const camDist = 15 + Math.abs(speed) * 0.05;
+          const cxp = carPos.x - Math.sin(heading + cameraYaw) * camDist;
+          const czp = carPos.z - Math.cos(heading + cameraYaw) * camDist;
+          camera.position.lerp(new THREE.Vector3(cxp, cy + 5.5, czp), Math.min(1, dt * 3));
+          camera.lookAt(carPos.x, cy + 2, carPos.z);
+
+          if (hudEl) hudEl.textContent = Math.round(Math.abs(speed) * 3.6) + " km/h · ALT " + Math.round(cy - gnd) + " m" + (!ready ? " · SPINNING UP…" : air ? "" : " · HOLD ▲ / R TO LIFT OFF");
+          if (RIDE) { try { poseRider(dt); } catch (e) {} }
+          window.__ph3d_player = { x: carPos.x, z: carPos.z, yaw: heading, y: cy };
+          return;
+        }
 
         /* ── SKYFURY: a real aircraft — taxi, take off, bank + turn, climb/dive, stall, land ─────────
            Nose points along the flight path (nose-up = NEGATIVE euler X for a +Z-forward model). */
