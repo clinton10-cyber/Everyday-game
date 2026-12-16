@@ -52,6 +52,7 @@ export const WalkActions = {
   mount(opts) {
     if (S) this.unmount();
     S = { ...opts };
+    try { const dup = document.getElementById("ph3d-switch-btn"); if (dup) dup.remove(); } catch (e) {}   /* a stale second SWITCH from another scene */
 
     /* ── buttons ── */
     const menu = document.createElement("button");
