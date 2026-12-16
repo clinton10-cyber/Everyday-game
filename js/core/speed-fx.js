@@ -73,7 +73,7 @@ export function createSpeedFx(camera, baseFov) {
       skip = !skip;                      /* streaks redraw every other frame: half the 2D canvas work, still smooth */
       if (!skip) draw(amt, dt * 2);
       if (camera) {
-        const f = fov0 + 16 * Math.pow(amt, 1.2);
+        const f = this && this.fovOff ? fov0 : fov0 + 16 * Math.pow(amt, 1.2);       /* fovOff: chase cameras keep the same framing at any speed */
         if (Math.abs(f - lastFov) > 0.05) { lastFov = f; camera.fov = f; camera.updateProjectionMatrix(); }
       }
     },

@@ -244,7 +244,11 @@ export class ThirdPersonControls {
     });
     document.body.appendChild(b); this._b = b;
     const stop = e => { e.stopPropagation(); e.cancelable && e.preventDefault(); };
+    let drag = null;                                           /* drag on this button orbits the camera, in every scene */
+    b.addEventListener("pointermove", e => { if (!drag || e.pointerId !== drag.id) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy); if (drag.moved > 6 || this._isGunWeapon()) this._lookDelta(dx, dy); });
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(k => b.addEventListener(k, e => { if (drag && e.pointerId === drag.id) drag = null; }));
     b.addEventListener("pointerdown", e => {
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 }; try { b.setPointerCapture(e.pointerId); } catch (err) {}
       stop(e); window.__ph3d_lastHudTouch = performance.now(); this.triggerAction();
       if (this._isGunWeapon() && this.weapons && this.weapons.isArmed()) {      /* hold = keep firing */
         this.weapons.setTrigger(true);

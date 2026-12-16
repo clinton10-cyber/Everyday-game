@@ -129,14 +129,16 @@ export const WalkActions = {
     /* Armed: fire instantly on press. Unarmed: a plain TAP (on release)
        opens the wrestling picker, so the finger is already up and nothing
        in the picker needs a press-and-hold. */
-    let firePid = null, fx = 0, fy = 0;
+    let firePid = null, fx = 0, fy = 0, fmoved = 0;
     atk.addEventListener("pointerdown", (e) => {
       swallow(e);
+      /* this button ORBITS the camera wherever it is: on foot (armed or not) and in a car (where it is a pure LOOK pad) */
+      firePid = e.pointerId; fx = e.clientX; fy = e.clientY; fmoved = 0;
+      try { atk.setPointerCapture(e.pointerId); } catch (err) {}
+      if (S.getMode() !== "walk") return;
       if (S.weapons && S.weapons.isArmed()) {
-        firePid = e.pointerId; fx = e.clientX; fy = e.clientY;       /* hold FIRE and drag to orbit while shooting */
         this.attack();
         S.weapons.setTrigger(true);                      /* keep firing while the button is held */
-        try { atk.setPointerCapture(e.pointerId); } catch (err) {}
         atk.style.transform = "scale(.92)";
         setTimeout(() => { atk.style.transform = ""; }, 120);
       }
@@ -144,14 +146,17 @@ export const WalkActions = {
     atk.addEventListener("pointermove", (e) => {
       if (e.pointerId !== firePid) return;
       swallow(e);
-      const dx = e.clientX - fx, dy = e.clientY - fy; fx = e.clientX; fy = e.clientY;
-      if (S.onLook && S.weapons && S.weapons.isArmed()) S.onLook(dx, dy);
+      const dx = e.clientX - fx, dy = e.clientY - fy; fx = e.clientX; fy = e.clientY; fmoved += Math.abs(dx) + Math.abs(dy);
+      const shooting = S.getMode() === "walk" && S.weapons && S.weapons.isArmed();
+      if (S.onLook && (shooting || fmoved > 6)) S.onLook(dx, dy);
     }, { passive: false });
     const releaseTrigger = () => { firePid = null; try { S.weapons && S.weapons.setTrigger(false); } catch (err) {} };
     ["pointerup", "pointercancel", "lostpointercapture", "pointerleave"].forEach((k) => atk.addEventListener(k, releaseTrigger));
     window.addEventListener("blur", releaseTrigger);
     atk.addEventListener("click", (e) => {
       swallow(e);
+      if (S.getMode() !== "walk") return;
+      if (fmoved > 6) { fmoved = 0; return; }                          /* it was a drag (orbit), not a tap */
       if (S.weapons && S.weapons.isArmed()) return;
       if (this._canAct()) WrestlingModal.toggle({ walker: S.walker, weapons: S.weapons, getMode: S.getMode });
     });
@@ -321,9 +326,11 @@ export const WalkActions = {
       if (on && !canAim) S.aim.set(false);
     }
 
+    const driving = S.getMode() === "drive";
     const armed = walking;
-    S.atk.style.display = armed ? "block" : "none";
-    if (armed) {
+    S.atk.style.display = (armed || driving) ? "block" : "none";
+    if (driving) { if (S.atk.textContent !== "LOOK") S.atk.textContent = "LOOK"; }
+    else if (armed) {
       const label = S.weapons.isArmed() ? (S.weapons.current === "knife" ? "STAB" : "FIRE") : (WrestlingModal.isOpen() ? "EXIT" : "FIGHT");
       if (S.atk.textContent !== label) S.atk.textContent = label;
     }
