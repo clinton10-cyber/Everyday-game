@@ -751,7 +751,8 @@ export class ThirdPersonControls {
     document.body.classList.toggle("gun-out", armed);   /* compact combat HUD (css/hud-landscape.css) */
     if (this._aimBtn) this._aimBtn.style.display = armed ? "" : "none";
     if (this._shoulderBtn) this._shoulderBtn.style.display = "none";  /* shoulder locked to right — no swap UI */
-    if (this._switchBtn) this._switchBtn.style.display = (this.weapons && this.weapons.isArmed()) ? "" : "none";
+    /* WalkActions already provides the one SWITCH (weapon wheel); never show a second */
+    if (this._switchBtn) this._switchBtn.style.display = (!document.getElementById("ph3d-wpn-btn") && this.weapons && this.weapons.isArmed()) ? "" : "none";
     if (!armed) this.setAiming(false);
   }
 
@@ -2115,6 +2116,7 @@ _updateCamera(dt, snap) {
     this._actListEl && this._actListEl.parentNode && this._actListEl.parentNode.removeChild(this._actListEl);
     this._aimBtn && this._aimBtn.parentNode && this._aimBtn.parentNode.removeChild(this._aimBtn);
     this._shoulderBtn && this._shoulderBtn.parentNode && this._shoulderBtn.parentNode.removeChild(this._shoulderBtn);
+    this._switchBtn && this._switchBtn.parentNode && this._switchBtn.parentNode.removeChild(this._switchBtn);   /* used to leak into the next scene as a dead second SWITCH */
     this._setFirstPersonVisibility(false);
     this._qmWrap && this._qmWrap.parentNode && this._qmWrap.parentNode.removeChild(this._qmWrap);
     this._joyRingEl && this._joyRingEl.parentNode && this._joyRingEl.parentNode.removeChild(this._joyRingEl);
