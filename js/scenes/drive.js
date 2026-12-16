@@ -2001,6 +2001,7 @@ const POLICE_MODEL_CORRECTION = -Math.PI / 2;
   try {
     /* dragging the AIM or FIRE button orbits the camera exactly like a drag on the screen (slightly finer while aimed) */
     const lookBy = (dx, dy) => {
+      if (mode === "drive") { const l0 = window.__ph3d_lookSens || 1; cameraYaw -= dx * 0.0055 * l0; cameraPitch = Math.max(-0.55, Math.min(1.05, cameraPitch + dy * 0.004 * l0)); return; }
       if (mode !== "walk") return;
       const ls = (window.__ph3d_lookSens || 1) * (walker.aiming ? 0.7 : 1);
       walkCameraYaw -= dx * 0.0055 * ls;
@@ -2171,6 +2172,7 @@ try {
         let _fx = 0;
         if (mode === "drive") _fx = (Math.abs(speed) / 55 - 0.3) / 0.7;
         else if (mode === "walk" && jet.on && !walker.onGround && !walker.ragdoll) _fx = hasWingFlight() ? 0.9 : 0.35;
+        speedFx.fovOff = mode === "drive";
         speedFx.update(dt, _fx);
       } catch (e) {}
       const driveUIEl = document.getElementById("drive-ui");
@@ -2336,7 +2338,7 @@ try {
           carRoot.position.set(carPos.x, cy, carPos.z);
           carRoot.rotation.set(heliTilt, heading, heliRoll, "YXZ");
 
-          const camDist = 15 + Math.abs(speed) * 0.05;
+          const camDist = 16.5;
           const cxp = carPos.x - Math.sin(heading + cameraYaw) * camDist;
           const czp = carPos.z - Math.cos(heading + cameraYaw) * camDist;
           camera.position.lerp(new THREE.Vector3(cxp, cy + 5.5, czp), Math.min(1, dt * 3));
@@ -2423,7 +2425,7 @@ try {
           try { updateSkyfuryThrottle(carMesh, th || (speed > VR ? 0.35 : 0)); } catch (e) {}
 
           /* chase camera behind and slightly above, following the climb a little */
-          const camDist = 17 + Math.abs(speed) * 0.04;
+          const camDist = 18.5;
           const camH = cy + 4.5 + jetPitch * 6;
           const cx = carPos.x - Math.sin(heading + cameraYaw) * camDist;
           const cz = carPos.z - Math.cos(heading + cameraYaw) * camDist;
@@ -2451,7 +2453,11 @@ try {
         const _arrestMul = ArrestWatch.speedMultiplier();   /* 1 normally, 0.2 during arrest countdown */
         speed = Math.max(MAX_REV * _arrestMul, Math.min(MAX_SPEED * _arrestMul, speed));
 
-        const steerInput = sL - sR;
+        let steerInput = sL - sR;
+        /* orbiting the camera steers the car, like orbiting turns the player: it heads where the camera looks */
+        const _orb = Math.abs(cameraYaw) > 0.05 ? Math.max(-1, Math.min(1, (cameraYaw - Math.sign(cameraYaw) * 0.05) * 2.4)) * (speed < -0.5 ? -1 : 1) : 0;
+        const _orbSteer = !steerInput && Math.abs(speed) > 0.8 && _orb !== 0;
+        if (_orbSteer) steerInput = _orb;
         /* wheel lock eases in when you hold a button and snaps back to centre faster when you let go (visual wheels + body roll use `steer`) */
         steer += (steerInput * 0.55 - steer) * Math.min(1, dt * (steerInput ? 7 : 11));
         /* bicycle model: tight turns when slow, but grip limits the sideways acceleration so fast corners are wide arcs, not a spin */
@@ -2460,6 +2466,7 @@ try {
         const _wMax = Math.min(1.0, 13 / Math.max(Math.abs(speed), 1));          /* ~1.3 g grip limit (arcade), and never spin faster than ~57°/s */
         _yawRate = Math.max(-_wMax, Math.min(_wMax, _yawRate));
         heading += _yawRate * dt;
+        if (_orbSteer) cameraYaw -= _yawRate * dt;                                  /* the camera holds its view while the car swings round to it */
 
         let nx = carPos.x + Math.sin(heading) * speed * dt;
         let nz = carPos.z + Math.cos(heading) * speed * dt;
@@ -2593,12 +2600,12 @@ try {
         const tgtHead = heading + cameraYaw;
         if (_camHS == null || Math.abs(_adiff(tgtHead, _camHS)) > 2.6) _camHS = tgtHead;
         const spd = Math.abs(speed), sk = Math.min(1, spd / 45);
-        _camHS += _adiff(tgtHead, _camHS) * (1 - Math.exp(-dt * (4.6 + sk * 3.0)));          /* trails the car's heading a little */
+        _camHS += _adiff(tgtHead, _camHS) * (1 - Math.exp(-dt * 6.5));                       /* trails the car's heading a little (same at every speed) */
         _cf.set(Math.sin(_camHS), 0, Math.cos(_camHS));
         _cr.set(Math.cos(_camHS), 0, -Math.sin(_camHS));
         _camKick *= Math.exp(-dt * 5);
-        const dist = 5.7 + sk * 2.4 + _camKick * 0.5;
-        const h = 1.85 + sk * 0.45 + cameraPitch * 4.2;
+        const dist = 6.6 + _camKick * 0.5;                                                    /* the SAME camera distance and height whether crawling or flat out */
+        const h = 2.05 + cameraPitch * 4.2;
         _camP.set(carPos.x - _cf.x * dist, carY + _susY + h, carPos.z - _cf.z * dist);
         {                                                                                     /* keep the whole car->camera line above the terrain */
           const base = carY + 1.4; let need = _camP.y;
@@ -2609,13 +2616,13 @@ try {
           }
           _camP.y = need;
         }
-        const kxz = 1 - Math.exp(-dt * (9 + sk * 5)), ky = 1 - Math.exp(-dt * (_camP.y > camera.position.y ? 16 : 7));
+        const kxz = 1, ky = 1 - Math.exp(-dt * (_camP.y > camera.position.y ? 16 : 7));
         camera.position.x += (_camP.x - camera.position.x) * kxz;
         camera.position.z += (_camP.z - camera.position.z) * kxz;
         camera.position.y += (_camP.y - camera.position.y) * ky;
         camera.position.y = Math.max(camera.position.y, sampleTerrainMeshHeight(camera.position.x, camera.position.z) + 0.8);
         if (_camKick > 0.02) { camera.position.y += Math.sin(t * 70) * 0.06 * _camKick; camera.position.x += Math.cos(t * 63) * 0.05 * _camKick; }
-        _camL.set(carPos.x + _cf.x * (4.5 + sk * 4), carY + _susY + 1.2, carPos.z + _cf.z * (4.5 + sk * 4));
+        _camL.set(carPos.x + _cf.x * 6.5, carY + _susY + 1.2, carPos.z + _cf.z * 6.5);
         camera.up.set(0, 1, 0);
         if (!_camLSinit || _camLS.distanceToSquared(_camL) > 900) { _camLS.copy(_camL); _camLSinit = true; }  /* snap on first frame / after a teleport */
         _camLS.lerp(_camL, Math.min(1, dt * 6.0));                                                              /* softened look target */

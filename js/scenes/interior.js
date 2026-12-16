@@ -153,6 +153,7 @@ export async function interiorScene(params, router) {
         walker: walkerShim,
         weapons: ctl.weapons,
         getMode: () => "walk",
+        onLook: (dx, dy) => { try { ctl._lookDelta(dx, dy); } catch (e) {} },
       });
 
       /* Chain update + dispose so WalkActions gets its tick and cleanup. */
