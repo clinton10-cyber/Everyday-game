@@ -20,29 +20,37 @@ function css() {
   s.textContent = `
   body.ph3d-fight #hud-ctx, body.ph3d-fight #hud-item, body.ph3d-fight #hud-bl,
   body.ph3d-fight #ph3d-walk-actions, body.ph3d-fight #ph3d-npc-actions{display:none!important}
-  #${ROOT_ID}{position:fixed;z-index:31;bottom:calc(env(safe-area-inset-bottom,0px) + 136px);width:190px;display:none;
+  #${ROOT_ID}{position:fixed;z-index:31;bottom:calc(env(safe-area-inset-bottom,0px) + 172px);width:min(282px,64vw);display:none;
     font-family:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;color:#f3f1e8;user-select:none;-webkit-user-select:none;touch-action:none;pointer-events:none}
   #${ROOT_ID}.on{display:block}
   #${ROOT_ID}.left{left:calc(env(safe-area-inset-left,0px) + 10px)}
   #${ROOT_ID}.right{right:calc(env(safe-area-inset-right,0px) + 10px)}
   #ph3d-walk-attack.ph3d-fight-toggle-top{position:fixed!important;left:auto!important;right:calc(var(--h-right, 12px) + var(--row-h, 58px) + 12px)!important;bottom:calc(var(--h-bottom, 20px) + 4px)!important;z-index:34!important;display:block!important;pointer-events:auto!important}
-  .fk-head{display:flex;align-items:center;justify-content:space-between;margin:0 2px 6px;pointer-events:none}
-  .fk-title{font:900 10px/1 "Archivo",sans-serif;letter-spacing:.2em;color:#ff5a3c;text-shadow:0 1px 4px #000}
-  .fk-mini{display:flex;gap:6px;pointer-events:auto}
-  .fk-mini button{width:26px;height:26px;border-radius:9px;display:flex;align-items:center;justify-content:center;font:900 12px/1 sans-serif;
-    padding:0;background:rgba(12,18,14,.8);border:1px solid rgba(255,90,60,.45);color:#ff5a3c;cursor:pointer;touch-action:manipulation}
-  .fk-combo{height:34px;margin:0 2px 6px;display:flex;flex-direction:column;justify-content:center;pointer-events:none;
+  .fk-head{display:flex;align-items:center;justify-content:space-between;margin:0 0 6px;pointer-events:none}
+  .fk-title{font:900 11px/1 "Archivo",sans-serif;letter-spacing:.16em;color:#ffb199;background:rgba(12,18,14,.72);border:1px solid rgba(255,90,60,.4);padding:7px 10px;border-radius:999px;text-shadow:0 1px 3px #000}
+  .fk-mini{display:flex;gap:8px;pointer-events:auto}
+  .fk-mini button{width:38px;height:38px;border-radius:13px;display:flex;align-items:center;justify-content:center;font:900 16px/1 sans-serif;
+    padding:0;background:rgba(12,18,14,.85);border:1.5px solid rgba(255,90,60,.55);color:#ff7d62;cursor:pointer;touch-action:manipulation}
+  .fk-mini button:active{background:#ff5a3c;color:#2a1006}
+  .fk-combo{height:30px;margin:0 2px 4px;display:flex;flex-direction:column;justify-content:center;pointer-events:none;
     font:900 11px/1.1 "Archivo",sans-serif;letter-spacing:.12em;text-shadow:0 2px 6px #000}
   .fk-combo .n{font-size:20px;color:#ffcc2b}.fk-combo .w{color:#f3f1e8;font-size:9px}
   .fk-combo.pop .n{animation:fkPop .28s ease-out}
   @keyframes fkPop{0%{transform:scale(1.5)}100%{transform:scale(1)}}
-  .fk-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;pointer-events:auto}
-  .fk-btn{position:relative;height:55px;border-radius:16px;background:rgba(12,18,14,.82);border:1.5px solid rgba(243,241,232,.2);
+  .fk-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;pointer-events:auto}
+  .fk-btn{position:relative;height:66px;border-radius:18px;background:linear-gradient(180deg,rgba(30,40,34,.92),rgba(10,15,12,.92));border:1.5px solid rgba(243,241,232,.28);
     -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#f3f1e8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0;font:inherit;
     cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;box-shadow:0 6px 18px rgba(0,0,0,.45);transition:transform .08s,background .12s,border-color .12s}
-  .fk-btn .l{font:900 21px/1 "Archivo",sans-serif;color:#ffcc2b}
-  .fk-btn .m{font:800 7px/1 "Archivo",sans-serif;letter-spacing:.06em;color:#c9d6cf;max-width:52px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .fk-btn .k{position:absolute;top:4px;right:6px;font:800 7px/1 "Archivo",sans-serif;color:#7d8f86}
+  .fk-btn .l{font:900 25px/1 "Archivo",sans-serif;color:#ffcc2b}
+  .fk-btn .m{font:800 9.5px/1.05 "Archivo",sans-serif;letter-spacing:.04em;color:#dbe6df;max-width:84px;text-align:center;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:10px}
+  .fk-btn .k{position:absolute;top:5px;right:8px;font:800 9px/1 "Archivo",sans-serif;color:#8ea298}
+  @media (hover:none){.fk-btn .k{display:none}}
+  /* landscape phones: tuck the panel beside the thumb cluster, level with the jump/fight buttons, instead of floating mid-screen */
+  @media (max-height:520px) and (orientation:landscape){
+    #${ROOT_ID}{bottom:calc(env(safe-area-inset-bottom,0px) + var(--h-bottom,20px) + 4px);width:min(282px,40vw)}
+    #${ROOT_ID}.right{right:calc(env(safe-area-inset-right,0px) + var(--h-right,12px) + 2 * var(--row-h,58px) + 46px)}
+    .fk-btn{height:58px}.fk-btn .l{font-size:22px}
+  }
   .fk-btn.down{transform:scale(.92);background:#ff5a3c;border-color:#ff5a3c}
   .fk-btn.down .l,.fk-btn.down .m{color:#2a1006}
   .fk-btn.cl{border-color:#ff5a3c;background:rgba(60,18,10,.88)}
